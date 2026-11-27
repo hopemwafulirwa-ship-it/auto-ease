@@ -15,10 +15,12 @@ class ProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     ref.listen<AsyncValue<UserProfile>>(
       profileControllerProvider,
-      (_, state) => state.showAlertDialogOnError(context),
+      (previous, state) =>
+          state.showAlertDialogOnError(context, previous: previous),
     );
 
     final profileValue = ref.watch(profileControllerProvider);
+    final isMutating = profileValue.isLoading;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final currentProfile = profileValue.valueOrNull;
@@ -30,6 +32,7 @@ class ProfileScreen extends ConsumerWidget {
         currentProfile,
         theme,
         colorScheme,
+        isMutating: isMutating,
       );
     }
 
@@ -40,6 +43,7 @@ class ProfileScreen extends ConsumerWidget {
         profile,
         theme,
         colorScheme,
+        isMutating: isMutating,
       ),
       loading: () => Scaffold(
         body: GradientBackground.subtle(
@@ -87,8 +91,9 @@ class ProfileScreen extends ConsumerWidget {
     WidgetRef ref,
     UserProfile profile,
     ThemeData theme,
-    ColorScheme colorScheme,
-  ) {
+    ColorScheme colorScheme, {
+    bool isMutating = false,
+  }) {
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: AppBar(
@@ -115,9 +120,11 @@ class ProfileScreen extends ConsumerWidget {
       body: GradientBackground.subtle(
         colorScheme: colorScheme,
         child: SafeArea(
-          child: ListView(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
-            children: [
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
               // User Avatar and Name
               Center(
                 child: Column(
@@ -144,6 +151,10 @@ class ProfileScreen extends ConsumerWidget {
                         backgroundImage: (profile.avatarUrl != null &&
                                 profile.avatarUrl!.isNotEmpty)
                             ? NetworkImage(profile.avatarUrl!)
+                            : null,
+                        onBackgroundImageError: (profile.avatarUrl != null &&
+                                profile.avatarUrl!.isNotEmpty)
+                            ? (_, __) {}
                             : null,
                         child: (profile.avatarUrl == null ||
                                 profile.avatarUrl!.isEmpty)
@@ -180,13 +191,13 @@ class ProfileScreen extends ConsumerWidget {
               const SizedBox(height: 32),
 
               // Personal Information Section
-              _buildSectionHeader(context, 'Personal Information'),
+              buildSectionHeader(context, 'Personal Information'),
               const SizedBox(height: 12),
               GlassCard(
                 padding: EdgeInsets.zero,
                 child: Column(
                   children: [
-                    _buildListTile(
+                    buildListTile(
                       context,
                       icon: Icons.email_outlined,
                       title: 'Email',
@@ -197,7 +208,7 @@ class ProfileScreen extends ConsumerWidget {
                       indent: 56,
                       color: colorScheme.outline.withValues(alpha: 0.1),
                     ),
-                    _buildListTile(
+                    buildListTile(
                       context,
                       icon: Icons.phone_outlined,
                       title: 'Phone',
@@ -209,7 +220,7 @@ class ProfileScreen extends ConsumerWidget {
               const SizedBox(height: 24),
 
               // Account Role Section
-              _buildSectionHeader(context, 'Account Role'),
+              buildSectionHeader(context, 'Account Role'),
               const SizedBox(height: 12),
               GlassCard(
                 padding: const EdgeInsets.all(16),
@@ -272,14 +283,16 @@ class ProfileScreen extends ConsumerWidget {
                         ),
                       ],
                       selected: {profile.role},
-                      onSelectionChanged: (newSelection) {
-                        final selectedRole = newSelection.first;
-                        if (selectedRole != profile.role) {
-                          ref
-                              .read(profileControllerProvider.notifier)
-                              .updateRole(selectedRole);
-                        }
-                      },
+                      onSelectionChanged: isMutating
+                          ? null
+                          : (newSelection) {
+                              final selectedRole = newSelection.first;
+                              if (selectedRole != profile.role) {
+                                ref
+                                    .read(profileControllerProvider.notifier)
+                                    .updateRole(selectedRole);
+                              }
+                            },
                     ),
                   ],
                 ),
@@ -287,7 +300,7 @@ class ProfileScreen extends ConsumerWidget {
               const SizedBox(height: 24),
 
               // Settings Section
-              _buildSectionHeader(context, 'Settings'),
+              buildSectionHeader(context, 'Settings'),
               const SizedBox(height: 12),
               GlassCard(
                 padding: EdgeInsets.zero,
@@ -310,11 +323,13 @@ class ProfileScreen extends ConsumerWidget {
                       title: const Text('Notifications'),
                       subtitle: const Text('Receive booking reminders'),
                       value: profile.notificationsEnabled,
-                      onChanged: (value) {
-                        ref
-                            .read(profileControllerProvider.notifier)
-                            .toggleNotifications(value);
-                      },
+                      onChanged: isMutating
+                          ? null
+                          : (value) {
+                              ref
+                                  .read(profileControllerProvider.notifier)
+                                  .toggleNotifications(value);
+                            },
                     ),
                     Divider(
                       height: 1,
@@ -338,11 +353,13 @@ class ProfileScreen extends ConsumerWidget {
                       title: const Text('Dark Mode'),
                       subtitle: const Text('Enable dark theme'),
                       value: profile.darkModeEnabled,
-                      onChanged: (value) {
-                        ref
-                            .read(profileControllerProvider.notifier)
-                            .toggleDarkMode(value);
-                      },
+                      onChanged: isMutating
+                          ? null
+                          : (value) {
+                              ref
+                                  .read(profileControllerProvider.notifier)
+                                  .toggleDarkMode(value);
+                            },
                     ),
                   ],
                 ),
@@ -350,13 +367,13 @@ class ProfileScreen extends ConsumerWidget {
               const SizedBox(height: 24),
 
               // About Section
-              _buildSectionHeader(context, 'About'),
+              buildSectionHeader(context, 'About'),
               const SizedBox(height: 12),
               GlassCard(
                 padding: EdgeInsets.zero,
                 child: Column(
                   children: [
-                    _buildListTile(
+                    buildListTile(
                       context,
                       icon: Icons.info_outlined,
                       title: 'App Version',
@@ -367,7 +384,7 @@ class ProfileScreen extends ConsumerWidget {
                       indent: 56,
                       color: colorScheme.outline.withValues(alpha: 0.1),
                     ),
-                    _buildListTile(
+                    buildListTile(
                       context,
                       icon: Icons.policy_outlined,
                       title: 'Privacy Policy',
@@ -379,7 +396,7 @@ class ProfileScreen extends ConsumerWidget {
                       indent: 56,
                       color: colorScheme.outline.withValues(alpha: 0.1),
                     ),
-                    _buildListTile(
+                    buildListTile(
                       context,
                       icon: Icons.description_outlined,
                       title: 'Terms of Service',
@@ -394,7 +411,7 @@ class ProfileScreen extends ConsumerWidget {
               // Logout Button
               FilledButton.icon(
                 onPressed: () {
-                  _showLogoutDialog(context, ref);
+                  showLogoutDialog(context, ref);
                 },
                 icon: const Icon(Icons.logout),
                 label: const Text('Logout'),
@@ -405,14 +422,15 @@ class ProfileScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 16),
-            ],
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildSectionHeader(BuildContext context, String title) {
+  Widget buildSectionHeader(BuildContext context, String title) {
     return Text(
       title,
       style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -422,7 +440,7 @@ class ProfileScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildListTile(
+  Widget buildListTile(
     BuildContext context, {
     required IconData icon,
     required String title,
@@ -465,7 +483,7 @@ class ProfileScreen extends ConsumerWidget {
     );
   }
 
-  void _showLogoutDialog(BuildContext context, WidgetRef ref) {
+  void showLogoutDialog(BuildContext context, WidgetRef ref) {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(

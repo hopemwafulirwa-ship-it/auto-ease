@@ -17,24 +17,28 @@ class RoleSelectionScreen extends ConsumerWidget {
     WidgetRef ref,
     AppUserRole role,
   ) async {
+    if (ref.read(profileControllerProvider).isLoading) return;
     final currentUser = ref.read(authRepositoryProvider).currentUser;
-    if (currentUser != null) {
-      await ref.read(profileControllerProvider.notifier).updateRole(role);
-      if (!context.mounted) return;
-      if (ref.read(profileControllerProvider).hasError) return;
+    if (currentUser == null) {
+      context.go('/register');
+      return;
     }
-    if (context.mounted) {
-      context.go(role == AppUserRole.mechanic ? '/mechanic/home' : '/home');
-    }
+
+    await ref.read(profileControllerProvider.notifier).updateRole(role);
+    if (!context.mounted) return;
+    if (ref.read(profileControllerProvider).hasError) return;
+    context.go(role == AppUserRole.mechanic ? '/mechanic/home' : '/home');
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.listen<AsyncValue<UserProfile>>(
       profileControllerProvider,
-      (_, state) => state.showAlertDialogOnError(context),
+      (previous, state) =>
+          state.showAlertDialogOnError(context, previous: previous),
     );
 
+    final isUpdating = ref.watch(profileControllerProvider).isLoading;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
@@ -88,6 +92,7 @@ class RoleSelectionScreen extends ConsumerWidget {
                                 ref,
                                 colorScheme,
                                 theme,
+                                isUpdating,
                               ),
                             ),
                             const SizedBox(width: 24),
@@ -97,6 +102,7 @@ class RoleSelectionScreen extends ConsumerWidget {
                                 ref,
                                 colorScheme,
                                 theme,
+                                isUpdating,
                               ),
                             ),
                           ],
@@ -109,6 +115,7 @@ class RoleSelectionScreen extends ConsumerWidget {
                               ref,
                               colorScheme,
                               theme,
+                              isUpdating,
                             ),
                             const SizedBox(height: 20),
                             _buildMechanicCard(
@@ -116,6 +123,7 @@ class RoleSelectionScreen extends ConsumerWidget {
                               ref,
                               colorScheme,
                               theme,
+                              isUpdating,
                             ),
                           ],
                         ),
@@ -135,11 +143,14 @@ class RoleSelectionScreen extends ConsumerWidget {
     WidgetRef ref,
     ColorScheme colorScheme,
     ThemeData theme,
+    bool isUpdating,
   ) {
     return AspectRatio(
       aspectRatio: 1.2,
       child: GlassCard(
-        onTap: () => _selectRole(context, ref, AppUserRole.customer),
+        onTap: isUpdating
+            ? null
+            : () => _selectRole(context, ref, AppUserRole.customer),
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -182,11 +193,14 @@ class RoleSelectionScreen extends ConsumerWidget {
     WidgetRef ref,
     ColorScheme colorScheme,
     ThemeData theme,
+    bool isUpdating,
   ) {
     return AspectRatio(
       aspectRatio: 1.2,
       child: GlassCard(
-        onTap: () => _selectRole(context, ref, AppUserRole.mechanic),
+        onTap: isUpdating
+            ? null
+            : () => _selectRole(context, ref, AppUserRole.mechanic),
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,

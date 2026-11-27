@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 import 'package:auto_ease/src/features/auth/data/auth_repository.dart';
 import 'package:auto_ease/src/features/auth/domain/app_user.dart';
 
@@ -17,6 +18,7 @@ class FakeAuthRepository implements AuthRepository {
   String? lastUpdatedName;
   AppUserRole? lastUpdatedRole;
   String? lastUpdatedAvatarUrl;
+  int updateUserMetadataCallCount = 0;
   bool signOutCalled = false;
 
   FakeAuthRepository({AppUser? initialUser}) : _currentUser = initialUser;
@@ -87,22 +89,24 @@ class FakeAuthRepository implements AuthRepository {
     AppUserRole? role,
     String? avatarUrl,
   }) async {
+    updateUserMetadataCallCount++;
     if (shouldFail) {
-      throw Exception(failureMessage);
+      throw AuthException(failureMessage);
     }
-    lastUpdatedName = name ?? lastUpdatedName;
-    lastUpdatedRole = role ?? lastUpdatedRole;
-    lastUpdatedAvatarUrl = avatarUrl ?? lastUpdatedAvatarUrl;
-
     final current = _currentUser;
-    if (current != null) {
-      _currentUser = current.copyWith(
-        name: name ?? current.name,
-        role: role ?? current.role,
-      );
-      if (!_authStateController.isClosed) {
-        _authStateController.add(_currentUser);
-      }
+    if (current == null) {
+      throw const AuthException('Auth session missing!');
+    }
+    lastUpdatedName = name;
+    lastUpdatedRole = role;
+    lastUpdatedAvatarUrl = avatarUrl;
+
+    _currentUser = current.copyWith(
+      name: name ?? current.name,
+      role: role ?? current.role,
+    );
+    if (!_authStateController.isClosed) {
+      _authStateController.add(_currentUser);
     }
   }
 

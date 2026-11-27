@@ -38,7 +38,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     ref.listen<AsyncValue<void>>(
       authControllerProvider,
-      (_, state) => state.showAlertDialogOnError(context),
+      (previous, state) =>
+          state.showAlertDialogOnError(context, previous: previous),
     );
 
     final state = ref.watch(authControllerProvider);

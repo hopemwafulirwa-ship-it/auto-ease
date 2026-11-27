@@ -18,12 +18,21 @@ class MechanicHomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     ref.listen<AsyncValue<UserProfile>>(
       profileControllerProvider,
-      (_, state) => state.showAlertDialogOnError(context),
+      (previous, state) =>
+          state.showAlertDialogOnError(context, previous: previous),
     );
 
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final currentUser = ref.watch(authRepositoryProvider).currentUser;
+    final profileAsync = ref.watch(profileControllerProvider);
+    final profile = profileAsync.valueOrNull;
+    final authUser = ref.watch(authStateChangesProvider).valueOrNull ??
+        ref.watch(authRepositoryProvider).currentUser;
+    final displayName = (profile != null && profile.name.isNotEmpty)
+        ? profile.name
+        : (authUser?.name != null && authUser!.name!.isNotEmpty
+            ? authUser.name!
+            : 'Mechanic');
     final jobRequestsValue = ref.watch(jobRequestsProvider);
 
     return Scaffold(
@@ -43,11 +52,13 @@ class MechanicHomeScreen extends ConsumerWidget {
               ),
               child: const Icon(Icons.swap_horiz, size: 20),
             ),
-            onPressed: () {
-              ref
-                  .read(profileControllerProvider.notifier)
-                  .updateRole(AppUserRole.customer);
-            },
+            onPressed: profileAsync.isLoading
+                ? null
+                : () {
+                    ref
+                        .read(profileControllerProvider.notifier)
+                        .updateRole(AppUserRole.customer);
+                  },
           ),
           IconButton(
             tooltip: 'Edit Profile',
@@ -95,7 +106,7 @@ class MechanicHomeScreen extends ConsumerWidget {
                     ),
                   ),
                   Text(
-                    currentUser?.name ?? 'Mechanic',
+                    displayName,
                     style: theme.textTheme.headlineMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                       color: colorScheme.onSurface,

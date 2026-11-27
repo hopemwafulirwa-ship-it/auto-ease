@@ -18,14 +18,11 @@ class _FakePostgrestTransformBuilder extends Fake
   Future<R> then<R>(
     FutureOr<R> Function(Map<String, dynamic> value) onValue, {
     Function? onError,
-  }) async {
-    if (errorToThrow != null) {
-      if (onError != null) {
-        return await onError(errorToThrow!);
-      }
-      throw errorToThrow!;
-    }
-    return await onValue(rowToReturn!);
+  }) {
+    final future = errorToThrow != null
+        ? Future<Map<String, dynamic>>.error(errorToThrow!)
+        : Future<Map<String, dynamic>>.value(rowToReturn!);
+    return future.then(onValue, onError: onError);
   }
 }
 
@@ -48,6 +45,7 @@ class _FakePostgrestListTransformBuilder extends Fake
   }
 }
 
+// ignore: must_be_immutable
 class _FakePostgrestUpdateFilterBuilder extends Fake
     implements PostgrestFilterBuilder<dynamic> {
   final Map<String, dynamic> updates;
@@ -89,14 +87,24 @@ class _FakePostgrestUpdateFilterBuilder extends Fake
     return _FakePostgrestListTransformBuilder(
       rowToReturn: {
         'id': filteredValue,
-        'email': updates['email'] ?? 'jane@test.com',
-        'name': updates['name'] ?? 'Jane Test',
-        'full_name': updates['full_name'] ?? 'Jane Test',
-        'phone': updates['phone'] ?? '+1 555-000-1234',
-        'avatar_url': updates['avatar_url'],
-        'role': updates['role'] ?? 'customer',
-        'notifications_enabled': updates['notifications_enabled'] ?? true,
-        'dark_mode_enabled': updates['dark_mode_enabled'] ?? false,
+        'email':
+            updates.containsKey('email') ? updates['email'] : 'jane@test.com',
+        'name': updates.containsKey('name') ? updates['name'] : 'Jane Test',
+        'full_name': updates.containsKey('full_name')
+            ? updates['full_name']
+            : 'Jane Test',
+        'phone': updates.containsKey('phone')
+            ? updates['phone']
+            : '+1 555-000-1234',
+        'avatar_url':
+            updates.containsKey('avatar_url') ? updates['avatar_url'] : null,
+        'role': updates.containsKey('role') ? updates['role'] : 'customer',
+        'notifications_enabled': updates.containsKey('notifications_enabled')
+            ? updates['notifications_enabled']
+            : true,
+        'dark_mode_enabled': updates.containsKey('dark_mode_enabled')
+            ? updates['dark_mode_enabled']
+            : false,
       },
     );
   }
@@ -134,6 +142,7 @@ class _FakeSupabaseStreamBuilder extends Stream<List<Map<String, dynamic>>>
   }
 }
 
+// ignore: must_be_immutable
 class _FakeProfilesQueryBuilder extends Fake implements SupabaseQueryBuilder {
   final String authorizedUid;
   Map<String, dynamic>? lastUpdatedValues;
@@ -193,11 +202,12 @@ void main() {
     });
 
     test(
-        'updateProfile targets public.profiles with dual name/full_name keys and returns updated UserProfile',
+        'updateProfile targets public.profiles with dual name/full_name keys, email, and UTC updated_at and returns updated UserProfile',
         () async {
       final updated = await repository.updateProfile(
         uid: 'user_123',
         name: 'Jane Doe Updated',
+        email: 'jane.updated@test.com',
         phone: '+1 555-111-2222',
         avatarUrl: 'https://example.com/avatar.png',
         role: AppUserRole.mechanic,
@@ -218,14 +228,17 @@ void main() {
       final payload = fakeSupabase.profilesBuilder.lastUpdatedValues!;
       expect(payload['name'], 'Jane Doe Updated');
       expect(payload['full_name'], 'Jane Doe Updated');
+      expect(payload['email'], 'jane.updated@test.com');
       expect(payload['phone'], '+1 555-111-2222');
       expect(payload['avatar_url'], 'https://example.com/avatar.png');
       expect(payload['role'], 'mechanic');
       expect(payload['notifications_enabled'], isFalse);
       expect(payload['dark_mode_enabled'], isTrue);
+      expect(DateTime.parse(payload['updated_at'] as String).isUtc, isTrue);
 
       expect(updated.id, 'user_123');
       expect(updated.name, 'Jane Doe Updated');
+      expect(updated.email, 'jane.updated@test.com');
       expect(updated.phone, '+1 555-111-2222');
       expect(updated.avatarUrl, 'https://example.com/avatar.png');
       expect(updated.role, AppUserRole.mechanic);
@@ -332,6 +345,48 @@ void main() {
       expect(profile.email, 'mech@test.com');
       expect(profile.phone, isEmpty);
       expect(profile.role, AppUserRole.mechanic);
+    });
+
+    test(
+        'updateProfile maps empty avatarUrl string to null avatar_url in SQL payload and excludes omitted fields',
+        () async {
+      final updated = await repository.updateProfile(
+        uid: 'user_123',
+        avatarUrl: '',
+      );
+
+      final payload = fakeSupabase.profilesBuilder.lastUpdatedValues!;
+      expect(payload.keys.toSet(), {'avatar_url', 'updated_at'});
+      expect(payload['avatar_url'], isNull);
+      expect(updated.avatarUrl, isNull);
+    });
+
+    test(
+        'updateProfile excludes avatar_url and other unspecified columns on partial update and rethrows non-PGRST116 PostgrestException unchanged',
+        () async {
+      await repository.updateProfile(
+        uid: 'user_123',
+        darkModeEnabled: true,
+      );
+
+      final partialPayload = fakeSupabase.profilesBuilder.lastUpdatedValues!;
+      expect(partialPayload.keys.toSet(), {'dark_mode_enabled', 'updated_at'});
+      expect(partialPayload['dark_mode_enabled'], isTrue);
+
+      fakeSupabase.profilesBuilder.customError = const PostgrestException(
+        message: 'duplicate key value violates unique constraint',
+        code: '23505',
+      );
+
+      await expectLater(
+        repository.updateProfile(
+          uid: 'user_123',
+          email: 'duplicate@test.com',
+        ),
+        throwsA(
+          isA<PostgrestException>().having((e) => e.code, 'code', '23505'),
+        ),
+      );
     });
   });
 }

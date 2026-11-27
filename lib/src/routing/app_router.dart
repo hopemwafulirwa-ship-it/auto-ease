@@ -52,12 +52,22 @@ class GoRouterRefreshStream extends ChangeNotifier {
 @Riverpod(keepAlive: true)
 GoRouter goRouter(Ref ref) {
   final authRepository = ref.watch(authRepositoryProvider);
-  final refreshListenable =
-      GoRouterRefreshStream(authRepository.authStateChanges());
-  ref.listen<AppUserRole?>(
+  var lastAuthKey =
+      (authRepository.currentUser?.uid, authRepository.currentUser?.role);
+  final refreshListenable = GoRouterRefreshStream(
+    authRepository.authStateChanges().where((user) {
+      final nextKey = (user?.uid, user?.role);
+      if (nextKey == lastAuthKey) return false;
+      lastAuthKey = nextKey;
+      return true;
+    }),
+  );
+  ref.listen<(String, AppUserRole)?>(
     profileControllerProvider.select((asyncProfile) {
       final profile = asyncProfile.valueOrNull;
-      return (profile != null && profile.id.isNotEmpty) ? profile.role : null;
+      return (profile != null && profile.id.isNotEmpty)
+          ? (profile.id, profile.role)
+          : null;
     }),
     (previous, next) {
       if (previous != next) {
@@ -82,12 +92,14 @@ GoRouter goRouter(Ref ref) {
       final isAuthRoute = state.matchedLocation == '/login' ||
           state.matchedLocation == '/register' ||
           state.matchedLocation == '/forgot-password' ||
-          state.matchedLocation == '/onboarding' ||
-          state.matchedLocation == '/role-selection';
+          state.matchedLocation == '/onboarding';
+      final isRoleSelectionRoute = state.matchedLocation == '/role-selection';
 
-      // If not logged in, allow access to auth routes only
+      // If not logged in, allow access to auth/public routes only
       if (!isLoggedIn) {
-        if (isAuthRoute || state.matchedLocation == '/') {
+        if (isAuthRoute ||
+            isRoleSelectionRoute ||
+            state.matchedLocation == '/') {
           return null;
         }
         return '/login';

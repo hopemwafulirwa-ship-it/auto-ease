@@ -45,7 +45,7 @@ class ProfileRepository {
       if (name != null) 'full_name': name,
       if (email != null) 'email': email,
       if (phone != null) 'phone': phone,
-      if (avatarUrl != null) 'avatar_url': avatarUrl,
+      if (avatarUrl != null) 'avatar_url': avatarUrl.isEmpty ? null : avatarUrl,
       if (notificationsEnabled != null)
         'notifications_enabled': notificationsEnabled,
       if (darkModeEnabled != null) 'dark_mode_enabled': darkModeEnabled,

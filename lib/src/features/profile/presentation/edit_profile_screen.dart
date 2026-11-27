@@ -19,6 +19,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   late TextEditingController _nameController;
   late TextEditingController _phoneController;
   String? _avatarUrl;
+  bool _avatarCleared = false;
   bool _isSaving = false;
   bool _initializedFromProfile = false;
 
@@ -41,59 +42,40 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     super.dispose();
   }
 
+  void _popIfPossible() {
+    final goRouter = GoRouter.maybeOf(context);
+    if (goRouter != null) {
+      if (goRouter.canPop()) {
+        goRouter.pop();
+      }
+      return;
+    }
+    final navigator = Navigator.maybeOf(context);
+    if (navigator != null && navigator.canPop()) {
+      navigator.pop();
+    }
+  }
+
   Future<void> _showAvatarUrlDialog() async {
-    final urlController = TextEditingController(text: _avatarUrl ?? '');
-    final dialogFormKey = GlobalKey<FormState>();
+    final currentUrl = _avatarCleared
+        ? ''
+        : (_avatarUrl ??
+            ref.read(profileControllerProvider).valueOrNull?.avatarUrl ??
+            '');
     final newUrl = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Update Avatar URL'),
-        content: Form(
-          key: dialogFormKey,
-          child: TextFormField(
-            controller: urlController,
-            decoration: const InputDecoration(
-              labelText: 'Avatar URL',
-              hintText: 'https://example.com/avatar.png',
-            ),
-            keyboardType: TextInputType.url,
-            validator: (value) {
-              final trimmed = value?.trim() ?? '';
-              if (trimmed.isEmpty) {
-                return null;
-              }
-              final uri = Uri.tryParse(trimmed);
-              if (uri == null ||
-                  !uri.hasScheme ||
-                  (uri.scheme != 'https' && uri.scheme != 'http') ||
-                  uri.host.isEmpty) {
-                return 'Please enter a valid HTTP/HTTPS URL';
-              }
-              return null;
-            },
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (dialogFormKey.currentState!.validate()) {
-                Navigator.pop(dialogContext, urlController.text.trim());
-              }
-            },
-            child: const Text('Apply'),
-          ),
-        ],
-      ),
+      builder: (_) => _AvatarUrlDialog(initialUrl: currentUrl),
     );
-    urlController.dispose();
 
     if (newUrl != null && mounted) {
       setState(() {
-        _avatarUrl = newUrl.isEmpty ? null : newUrl;
+        if (newUrl.isEmpty) {
+          _avatarCleared = true;
+          _avatarUrl = '';
+        } else {
+          _avatarCleared = false;
+          _avatarUrl = newUrl;
+        }
       });
     }
   }
@@ -105,7 +87,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     await ref.read(profileControllerProvider.notifier).updateProfile(
           name: _nameController.text.trim(),
           phone: _phoneController.text.trim(),
-          avatarUrl: _avatarUrl,
+          avatarUrl: _avatarCleared ? '' : _avatarUrl,
         );
 
     if (!mounted) return;
@@ -117,9 +99,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     }
 
     final messenger = ScaffoldMessenger.of(context);
-    if (context.canPop()) {
-      context.pop();
-    }
+    _popIfPossible();
     messenger.showSnackBar(
       const SnackBar(content: Text('Profile updated successfully')),
     );
@@ -130,7 +110,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     ref.listen<AsyncValue<UserProfile>>(
       profileControllerProvider,
       (previous, next) {
-        next.showAlertDialogOnError(context);
+        next.showAlertDialogOnError(context, previous: previous);
         final profile = next.valueOrNull;
         if (!_initializedFromProfile &&
             profile != null &&
@@ -142,14 +122,17 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           if (_phoneController.text.isEmpty) {
             _phoneController.text = profile.phone;
           }
-          _avatarUrl ??= profile.avatarUrl;
+          if (!_avatarCleared) {
+            _avatarUrl ??= profile.avatarUrl;
+          }
         }
       },
     );
 
     final profileAsync = ref.watch(profileControllerProvider);
     final profile = profileAsync.valueOrNull;
-    final effectiveAvatarUrl = _avatarUrl ?? profile?.avatarUrl;
+    final effectiveAvatarUrl =
+        _avatarCleared ? null : (_avatarUrl ?? profile?.avatarUrl);
     final isSaving = _isSaving || profileAsync.isLoading;
 
     final theme = Theme.of(context);
@@ -170,11 +153,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             ),
             child: const Icon(Icons.arrow_back),
           ),
-          onPressed: () {
-            if (context.canPop()) {
-              context.pop();
-            }
-          },
+          onPressed: _popIfPossible,
         ),
       ),
       body: GradientBackground.subtle(
@@ -204,6 +183,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                           backgroundImage: (effectiveAvatarUrl != null &&
                                   effectiveAvatarUrl.isNotEmpty)
                               ? NetworkImage(effectiveAvatarUrl)
+                              : null,
+                          onBackgroundImageError: (effectiveAvatarUrl != null &&
+                                  effectiveAvatarUrl.isNotEmpty)
+                              ? (_, __) {}
                               : null,
                           child: (effectiveAvatarUrl == null ||
                                   effectiveAvatarUrl.isEmpty)
@@ -305,6 +288,78 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _AvatarUrlDialog extends StatefulWidget {
+  final String initialUrl;
+
+  const _AvatarUrlDialog({required this.initialUrl});
+
+  @override
+  State<_AvatarUrlDialog> createState() => _AvatarUrlDialogState();
+}
+
+class _AvatarUrlDialogState extends State<_AvatarUrlDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _urlController;
+
+  @override
+  void initState() {
+    super.initState();
+    _urlController = TextEditingController(text: widget.initialUrl);
+  }
+
+  @override
+  void dispose() {
+    _urlController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Update Avatar URL'),
+      content: Form(
+        key: _formKey,
+        child: TextFormField(
+          controller: _urlController,
+          decoration: const InputDecoration(
+            labelText: 'Avatar URL',
+            hintText: 'https://example.com/avatar.png',
+          ),
+          keyboardType: TextInputType.url,
+          validator: (value) {
+            final trimmed = value?.trim() ?? '';
+            if (trimmed.isEmpty) {
+              return null;
+            }
+            final uri = Uri.tryParse(trimmed);
+            if (uri == null ||
+                !uri.hasScheme ||
+                (uri.scheme != 'https' && uri.scheme != 'http') ||
+                uri.host.isEmpty) {
+              return 'Please enter a valid HTTP/HTTPS URL';
+            }
+            return null;
+          },
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (_formKey.currentState!.validate()) {
+              Navigator.pop(context, _urlController.text.trim());
+            }
+          },
+          child: const Text('Apply'),
+        ),
+      ],
     );
   }
 }

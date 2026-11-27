@@ -90,8 +90,11 @@ class AuthRepository {
       );
 
       final user = response.user;
-      if (user != null) {
-        // Persist corresponding record in profiles table with role metadata
+      if (user != null && response.session != null) {
+        // Persist corresponding record in profiles table with role metadata.
+        // When response.session == null (email confirmation enabled),
+        // public.handle_new_user() seeds public.profiles server-side so
+        // unauthenticated anon upserts do not fail RLS (42501).
         try {
           await client.from('profiles').upsert({
             'id': user.id,
@@ -189,17 +192,31 @@ class AuthRepository {
             if (name != null) 'name': name,
             if (name != null) 'full_name': name,
             if (role != null) 'role': role.name,
-            if (avatarUrl != null) 'avatar_url': avatarUrl,
+            if (avatarUrl != null)
+              'avatar_url': avatarUrl.isEmpty ? null : avatarUrl,
           },
         ),
       );
-    } on AuthException catch (e) {
-      throw _handleAuthException(e);
-    } catch (e) {
+    } on AuthException catch (e, st) {
       if (_isNetworkError(e)) {
-        throw Exception(kNetworkErrorMessage);
+        Error.throwWithStackTrace(
+          const AuthException(kNetworkErrorMessage),
+          st,
+        );
       }
-      throw Exception('Failed to update user metadata');
+      Error.throwWithStackTrace(e, st);
+    } catch (e, st) {
+      if (_isNetworkError(e) ||
+          e.toString().contains(kNetworkErrorMessage)) {
+        Error.throwWithStackTrace(
+          const AuthException(kNetworkErrorMessage),
+          st,
+        );
+      }
+      Error.throwWithStackTrace(
+        const AuthException('Failed to update user metadata'),
+        st,
+      );
     }
   }
 

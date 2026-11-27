@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -82,15 +83,20 @@ void main() {
       expect(fakeAuthRepository.currentUser?.name, 'Jane Updated');
     });
 
-    test('updateProfile updates email', () async {
+    test(
+        'updateProfile updates email and phone without invoking updateUserMetadata',
+        () async {
       await container.read(profileControllerProvider.future);
 
-      await container
-          .read(profileControllerProvider.notifier)
-          .updateProfile(email: 'new@email.com');
+      await container.read(profileControllerProvider.notifier).updateProfile(
+            email: 'new@email.com',
+            phone: '+1 555-222-4444',
+          );
 
       final profile = container.read(profileControllerProvider);
       expect(profile.requireValue.email, 'new@email.com');
+      expect(profile.requireValue.phone, '+1 555-222-4444');
+      expect(fakeAuthRepository.updateUserMetadataCallCount, 0);
     });
 
     test('updateRole updates both profile role and auth user metadata role',
@@ -231,6 +237,156 @@ void main() {
       final state = container.read(profileControllerProvider);
       expect(state.hasError, isTrue);
       expect(state.error, isA<AuthException>());
+    });
+
+    test(
+        'updateProfile rollback restores phone, email, and null or existing avatarUrl when auth metadata sync fails',
+        () async {
+      await container.read(profileControllerProvider.future);
+      fakeAuthRepository.shouldFail = true;
+
+      await container.read(profileControllerProvider.notifier).updateProfile(
+            name: 'Attempted Name',
+            email: 'attempted@test.com',
+            phone: '+1 555-999-9999',
+            avatarUrl: 'https://example.com/new-avatar.png',
+          );
+
+      final state = container.read(profileControllerProvider);
+      expect(state.hasError, isTrue);
+      expect(state.error, isA<AuthException>());
+      final persisted = fakeProfileRepository.getProfile('test_user_001')!;
+      expect(persisted.name, kTestUserProfile.name);
+      expect(persisted.email, kTestUserProfile.email);
+      expect(persisted.phone, kTestUserProfile.phone);
+      expect(persisted.avatarUrl, isNull);
+
+      // Now verify clearing an existing non-null avatarUrl rolls back to that URL on metadata failure
+      fakeAuthRepository.shouldFail = false;
+      await container.read(profileControllerProvider.notifier).updateProfile(
+            avatarUrl: 'https://example.com/original-avatar.png',
+          );
+      expect(
+        fakeProfileRepository.getProfile('test_user_001')?.avatarUrl,
+        'https://example.com/original-avatar.png',
+      );
+
+      fakeAuthRepository.shouldFail = true;
+      await container.read(profileControllerProvider.notifier).updateProfile(
+            avatarUrl: '',
+          );
+
+      final clearFailedState = container.read(profileControllerProvider);
+      expect(clearFailedState.hasError, isTrue);
+      expect(
+        fakeProfileRepository.getProfile('test_user_001')?.avatarUrl,
+        'https://example.com/original-avatar.png',
+      );
+    });
+
+    test(
+        'queues back-to-back mutations sequentially via _pendingMutation gate without dropping concurrent calls',
+        () async {
+      await container.read(profileControllerProvider.future);
+      final notifier = container.read(profileControllerProvider.notifier);
+
+      final firstGate = Completer<void>();
+      fakeProfileRepository.updateGate = firstGate;
+
+      final first = notifier.toggleNotifications(false);
+      final second = notifier.toggleDarkMode(true);
+      await Future<void>.delayed(Duration.zero);
+
+      // Second mutation must wait behind firstGate rather than mutating concurrently
+      expect(
+        fakeProfileRepository.getProfile('test_user_001')?.darkModeEnabled,
+        isFalse,
+      );
+
+      fakeProfileRepository.updateGate = null;
+      firstGate.complete();
+      await Future.wait([first, second]);
+
+      final profile = container.read(profileControllerProvider).requireValue;
+      expect(profile.notificationsEnabled, isFalse);
+      expect(profile.darkModeEnabled, isTrue);
+    });
+
+    test(
+        'logout preserves previous profile on signOut failure, aborts queued mutations on success, and FakeProfileRepository blocks signed-out writes',
+        () async {
+      await container.read(profileControllerProvider.future);
+      final notifier = container.read(profileControllerProvider.notifier);
+
+      // 1. signOut failure surfaces AsyncError while retaining previous profile value
+      fakeAuthRepository.shouldFail = true;
+      await notifier.logout();
+      final failedLogoutState = container.read(profileControllerProvider);
+      expect(failedLogoutState.hasError, isTrue);
+      expect(failedLogoutState.valueOrNull, kTestUserProfile);
+      fakeAuthRepository.shouldFail = false;
+
+      // 2. Successful logout during in-flight + queued mutations aborts both cleanly
+      final gate = Completer<void>();
+      fakeProfileRepository.updateGate = gate;
+
+      final inFlightToggle = notifier.toggleDarkMode(true);
+      final queuedUpdate =
+          notifier.updateProfile(name: 'Should Abort After Logout');
+
+      await notifier.logout();
+      expect(fakeAuthRepository.signOutCalled, isTrue);
+      expect(fakeAuthRepository.currentUser, isNull);
+      expect(container.read(profileControllerProvider).requireValue.id, isEmpty);
+
+      fakeProfileRepository.updateGate = null;
+      gate.complete();
+      await Future.wait([inFlightToggle, queuedUpdate]);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(container.read(profileControllerProvider).requireValue.id, isEmpty);
+      expect(
+        fakeProfileRepository.getProfile('test_user_001')?.name,
+        isNot('Should Abort After Logout'),
+      );
+
+      // 3. FakeProfileRepository rejects direct writes while signed out with 42501
+      await expectLater(
+        fakeProfileRepository.updateProfile(
+          uid: 'test_user_001',
+          name: 'Signed Out Mutation',
+        ),
+        throwsA(
+          isA<PostgrestException>().having((e) => e.code, 'code', '42501'),
+        ),
+      );
+    });
+
+    test(
+        'switches streamed profile cleanly when authStateChanges transitions directly from User A to User B',
+        () async {
+      await container.read(profileControllerProvider.future);
+
+      const userBProfile = UserProfile(
+        id: 'test_user_002',
+        name: 'Bob Mechanic',
+        email: 'bob@test.com',
+        phone: '+1 555-777-8888',
+        role: AppUserRole.mechanic,
+      );
+      fakeProfileRepository.seedProfile(userBProfile);
+      fakeAuthRepository.currentUser = const AppUser(
+        uid: 'test_user_002',
+        email: 'bob@test.com',
+        name: 'Bob Mechanic',
+        role: AppUserRole.mechanic,
+      );
+
+      await Future<void>.delayed(Duration.zero);
+      final switched = await container.read(profileControllerProvider.future);
+      expect(switched.id, 'test_user_002');
+      expect(switched.name, 'Bob Mechanic');
+      expect(switched.role, AppUserRole.mechanic);
     });
   });
 }

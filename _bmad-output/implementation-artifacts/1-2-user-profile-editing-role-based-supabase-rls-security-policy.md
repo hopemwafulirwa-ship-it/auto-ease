@@ -96,6 +96,53 @@ so that my profile remains up to date while enforcing strict data isolation so o
   - [x] Add `test/widget/profile_screen_test.dart` (covering `ProfileScreen` & `EditProfileScreen` form validation, async save awaiting, error `SnackBar` on failure without popping, role switch, and dark mode toggle).
   - [x] Add `test/features/profile/profile_editing.feature` (1–2 Gherkin scenarios verifying end-to-end profile editing and role switching redirect via `bdd_widget_test`).
 
+### Review Findings
+
+- [x] [Review][Patch] `RoleSelectionScreen` routing contract for `/role-selection`: exempt `/role-selection` from logged-in `isAuthRoute` auto-redirect, rely on router redirect after authenticated `updateRole`, and route unauthenticated taps to `/register` [lib/src/routing/app_router.dart:86,105-109]
+- [x] [Review][Patch] `ProfileController._guardMutation` silently drops concurrent mutations (including `logout()`) and lacks a build/sign-out generation guard, while `ProfileScreen` leaves controls enabled during loading [lib/src/features/profile/application/profile_controller.dart:49-62]
+- [x] [Review][Patch] Clearing an existing avatar URL in `EditProfileScreen` sets `_avatarUrl = null`, reverting UI preview, skipping DB/Auth updates with a false success `SnackBar`, and preventing `null` `avatarUrl` rollback [lib/src/features/profile/presentation/edit_profile_screen.dart:94-152]
+- [x] [Review][Patch] `ProfileController.updateProfile` rollback on `updateUserMetadata` failure omits `phone` and `email` and does not guard against uninitialized placeholder profile state [lib/src/features/profile/application/profile_controller.dart:96-107]
+- [x] [Review][Patch] `AsyncValueUI.showAlertDialogOnError` `previous` error-deduplication parameter is omitted across all `ref.listen` call sites and lacks duplicate-suppression test coverage [lib/src/common/utils/async_value_ui.dart:6-16]
+- [x] [Review][Patch] `MechanicHomeScreen` watches non-notifying `authRepositoryProvider.currentUser` instead of `profileControllerProvider`, leaving welcome name stale after `Edit Profile` and `Switch to Customer` unguarded while loading [lib/src/features/mechanic/presentation/mechanic_home_screen.dart:26]
+- [x] [Review][Patch] `EditProfileScreen._showAvatarUrlDialog` disposes `urlController` immediately after `showDialog` resolves while dialog exit animation is still active [lib/src/features/profile/presentation/edit_profile_screen.dart:45-92]
+- [x] [Review][Patch] `RoleSelectionScreen._selectRole` lacks an in-flight loading guard against concurrent role card taps [lib/src/features/auth/presentation/role_selection_screen.dart:20-28]
+- [x] [Review][Patch] `GoRouter` `effectiveRole` precedence (`public.profiles.role` overriding conflicting `currentUser.role`) and profile-stream refresh lack unmasked router test coverage [lib/src/routing/app_router.dart:57-67]
+- [x] [Review][Patch] `AsyncValueUI.showAlertDialogOnError` non-current `ModalRoute` suppression lacks widget test verification when routes or dialogs cover a listener [lib/src/common/utils/async_value_ui.dart:17-20]
+- [x] [Review][Patch] `HomeScreen` avatar omits empty-string `avatarUrl` check adopted by `ProfileScreen` and `EditProfileScreen`, passing `NetworkImage('')` when `avatarUrl` is empty [lib/src/features/home/presentation/home_screen.dart:33-38]
+- [x] [Review][Patch] `ProfileScreen` logout confirmation dialog flow and failed `signOut` error `SnackBar` lack widget test verification [lib/src/features/profile/presentation/profile_screen.dart:468-489]
+- [x] [Review][Patch] `goRouterProvider` `profileControllerProvider.select` listener selects only `profile.role` instead of `(profile.id, profile.role)`, skipping router refresh on cross-user switch with matching DB role [lib/src/routing/app_router.dart:57-67]
+- [x] [Review][Patch] `sync_profile_to_auth_user()` uses `COALESCE(NEW.full_name, NEW.name)`, overwriting `auth.users` metadata with stale `full_name` if an SQL update modifies only `profiles.name` [supabase/migrations/20261108000001_profiles_rls_and_auth_trigger.sql:135]
+- [x] [Review][Patch] `AuthRepository.updateUserMetadata` converts `AuthException` to raw `Exception` without preserving stack traces and overwrites `_requireClient()` network error message [lib/src/features/auth/data/auth_repository.dart:196-203]
+- [x] [Review][Patch] `AutoEaseApp` logged-out `ThemeMode.system` fallback (`profile.id.isEmpty`) lacks widget test verification [lib/main.dart:22-25]
+- [x] [Review][Patch] `ProfileScreen` contains IDE diff-merge duplicate callbacks/arguments and reverted `ListView` layout breaking compilation [lib/src/features/profile/presentation/profile_screen.dart:16-21,90-99,283-378]
+- [x] [Review][Patch] `AuthRepository.signUpWithEmailAndPassword` unconditionally runs `profiles.upsert` when `response.session == null` (`42501` RLS failure masked by session-blind fake in `auth_repository_test.dart`) and `fetchUserProfile` (`profiles_select_authenticated`) lacks unit tests [lib/src/features/auth/data/auth_repository.dart:93-104]
+- [x] [Review][Patch] Shadow `GoRouter` instances in `profile_screen_test.dart` bypass `goRouterProvider` guards and leave `Mechanic -> Customer` redirect (`/mechanic/home` -> `/home`) untested [test/widget/profile_screen_test.dart:503-659]
+- [x] [Review][Patch] `EditProfileScreen` standalone root mount (`canPop() == false`) and unmocked `NetworkImage` leave route pop on save, non-pop on RLS failure, and `lastUpdatedAvatarUrl` unverified [test/widget/profile_screen_test.dart:83-204]
+- [x] [Review][Patch] `AuthRepository.updateUserMetadata` network-error test tautologically passes `kNetworkErrorMessage` instead of real network errors (`AuthRetryableFetchException`/`SocketException`) and omits non-network generic `Exception` fallback [test/unit/auth/auth_repository_test.dart:442-469]
+- [x] [Review][Patch] `ProfileRepository.updateProfile` tests and `_FakePostgrestUpdateFilterBuilder` omit partial-update key exclusion, `updated_at`, `email`, and non-`PGRST116` `PostgrestException` rethrow checks [test/unit/profile/profile_repository_test.dart:69-99,194-268,336-349]
+- [x] [Review][Patch] `ProfileController` unit tests omit gated overlap serialization (`updateGate`), non-null `avatarUrl` clear rollback, metadata-skip on phone/email-only updates, `logout()` `signOut` error retention, queued abort on `logout()`, and User A -> User B switch [test/unit/profile/profile_controller_test.dart:234-294]
+- [x] [Review][Patch] `FakeAuthRepository.updateUserMetadata` diverges from `AuthRepository` `AuthException`/session contract and coalesces `lastUpdated*` fields without call counting [test/helpers/fake_auth_repository.dart:17-20,85-107]
+- [x] [Review][Patch] `FakeProfileRepository.updateProfile` bypasses `42501` RLS check when `authRepository` is signed out (`currentUser == null` and `authorizedUid == null`) [test/helpers/fake_profile_repository.dart:87-94]
+- [x] [Review][Patch] Missing widget and router tests for `ProfileScreen` `'Notifications'` toggle, Logout confirmation redirect to `/login` via `goRouterProvider` (plus Cancel/loading/error states), and `/profile/edit` route protection [test/widget/profile_screen_test.dart:279-407]
+- [x] [Review][Patch] Missing `EditProfileScreen` widget tests for `_AvatarUrlDialog` invalid-URL/Cancel validation, whitespace-only field validation, and in-flight `updateGate` button loading/disabled guards [test/widget/profile_screen_test.dart:52-81,120-155]
+- [x] [Review][Patch] `user_profile_model_test.dart` omits unit tests for `copyWith(clearAvatarUrl: true)` and `fromJson` null/missing field defaults (`role: null`, `full_name` precedence over `name`, optional fields) [test/unit/models/user_profile_model_test.dart:59-125]
+- [x] [Review][Patch] BDD `Then` steps omit verifying the AC 1 `'Profile updated successfully'` confirmation `SnackBar` after popping to `ProfileScreen` and `/mechanic/home` route state on role switch [test/features/profile/step/i_should_return_to_the_profile_screen_showing_and.dart:8-10]
+- [x] [Review][Patch] `iSwitchMyActiveRoleTo` uses unscoped `find.text(roleLabel)`, matching both `'Active Role'` subtitle and `SegmentedButton` segment when `roleLabel == 'Customer'` [test/features/profile/step/i_switch_my_active_role_to.dart:7-10]
+
+#### Rejected
+- **Rejected (`false`)** — Asymmetric cross-role route protection & `SplashScreen` role check (`lib/src/routing/app_router.dart:111-120`, `splash_screen.dart:68-74`): `goRouter.redirect` intercepts `SplashScreen` navigation with `effectiveRole`, `EditProfileScreen` has no role-switch control, and AC 2 / Task 5 explicitly scopes isolation to `/mechanic/*` for non-mechanics and `/home` -> `/mechanic/home` for mechanics.
+- **Rejected (`false`)** — Binary `darkModeEnabled` overrides system dark mode on startup (`lib/main.dart:21-25`): `AutoEaseApp` implements AC 4 and Task 5 verbatim (`profile.darkModeEnabled ? ThemeMode.dark : ThemeMode.light`, defaulting to `ThemeMode.system` when unauthenticated); changing to tri-state requires editing the spec under review.
+- **Rejected (`false`)** — No test files in reviewed diff (`test/`): `{diff_file}` was explicitly narrowed to Group 1 (`supabase/` and `lib/`); `d5d7a3e..HEAD` contains 16 test files queued in Group 2.
+- **Rejected (`false`)** — Commit claims role-based strict RLS while `SELECT` uses `USING (true)` and `UPDATE` allows self-switching roles (`supabase/migrations/20261108000001_profiles_rls_and_auth_trigger.sql:37-56`): authenticated `SELECT USING (true)` (for mechanic discovery and chat participant joins) and self-service `customer`/`mechanic` role switching (`auth.uid() = id`) are the exact behaviors mandated by AC 2 and AC 3.
+- **Rejected (`low`)** — `ProfileRepository.updateProfile` uses `.update()` instead of `.upsert()` and maps `PGRST116` to `42501` (`lib/src/features/profile/data/profile_repository.dart:57-75`, `blind-hunter`): Task 3 explicitly mandates `.update(updates).eq('id', uid).select().single()`, and `public.profiles` rows are seeded on user creation by `on_auth_user_created` and `AuthRepository.signUpWithEmailAndPassword`.
+- **Rejected (`low`)** — Missing `public.profiles` row causes `PGRST116` -> `42501` on `updateProfile` (`lib/src/features/profile/data/profile_repository.dart:57-71`, `edge-case-hunter`): unlikely in everyday use because `on_auth_user_created` (`20261108000000`) and `signUpWithEmailAndPassword` seed `public.profiles`, and switching to `.upsert()` contradicts Spec Task 3.
+- **Rejected (`low`)** — Broad `SELECT` RLS policy, `ALTER TABLE ADD COLUMN IF NOT EXISTS role CHECK`, and missing DB length/`updated_at` triggers (`supabase/migrations/20261108000001_profiles_rls_and_auth_trigger.sql:20,33-54`): `profiles_select_authenticated USING (true)` is mandated by Spec Task 1, `role`'s `CHECK` constraint already exists in `20261108000000`, `ProfileRepository` writes `updated_at`, and extra DB constraints add unrequested schema guards.
+- **Rejected (`low`)** — Unhandled `NetworkImage` load errors, `http://` URLs, and `ProfileScreen` error retry button (`edit_profile_screen.dart:68,204-215`, `profile_screen.dart:50-82,144-160`, `blind-hunter`): rendering a fallback icon on async 404/decode failures requires adding stateful error-tracking widgets across stateless screens for a cosmetic edge case, `http://` supports local dev storage, and `ProfileScreen`'s error view is pre-existing.
+- **Rejected (`low`)** — `CircleAvatar` lacks `onBackgroundImageError` fallback icon on HTTP 404 (`lib/src/features/profile/presentation/edit_profile_screen.dart:201-216`, `edge-case-hunter`): cosmetic in release builds and requires adding extra stateful image-error tracking across avatar widgets.
+- **Rejected (`low`)** — `EditProfileScreen` back button does nothing when `!context.canPop()` on direct deep-link entry (`lib/src/features/profile/presentation/edit_profile_screen.dart:173-177`): `/profile/edit` is only entered via `context.push('/profile/edit')` in mobile navigation, and adding router-existence fallback branches guards an unlikely path.
+- **Rejected (`false`)** — Missing BDD `.feature` scenarios in `test/features/profile/profile_editing.feature` for Mechanic-to-Customer, avatar URL, Dark Mode/Notifications, validation/RLS errors, and logout (`blind-hunter`): `project-context.md:90-91` and Story 1.2 Task 6 (`1-2-...md:97`) explicitly cap BDD `.feature` files at 1–2 multi-screen Gherkin scenarios per story and forbid duplicating single-screen validation/error permutations in `.feature` files.
+- **Rejected (`false`)** — Orphaned `lib/src/features/profile/data/mock_user_profile.dart` after `profile_controller_test.dart` switched to `kTestUserProfile` (`edge-case-hunter`): Story 1.2 Dev Notes (`1-2-...md:146`) explicitly instructs preserving `kMockUserProfile` (`lib/src/features/profile/data/mock_user_profile.dart`) as a valid `const` constructor rather than deleting it in this story.
+
 ## Dev Notes
 
 ### Developer Context & Guardrails
@@ -231,10 +278,17 @@ Gemini 4 Argon (Medium)
 
 - `_bmad-output/implementation-artifacts/1-2-user-profile-editing-role-based-supabase-rls-security-policy.md`
 - `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `docs/lessons_learned.md`
 - `supabase/migrations/20261108000001_profiles_rls_and_auth_trigger.sql`
 - `lib/main.dart`
+- `lib/src/common/utils/async_value_ui.dart`
+- `lib/src/common/widgets/glass_card.dart`
 - `lib/src/features/auth/data/auth_repository.dart`
+- `lib/src/features/auth/presentation/login_screen.dart`
+- `lib/src/features/auth/presentation/register_screen.dart`
 - `lib/src/features/auth/presentation/role_selection_screen.dart`
+- `lib/src/features/auth/presentation/splash_screen.dart`
+- `lib/src/features/home/presentation/home_screen.dart`
 - `lib/src/features/mechanic/presentation/mechanic_home_screen.dart`
 - `lib/src/features/profile/application/profile_controller.dart`
 - `lib/src/features/profile/data/profile_repository.dart`
@@ -249,6 +303,7 @@ Gemini 4 Argon (Medium)
 - `test/unit/models/user_profile_model_test.dart`
 - `test/unit/profile/profile_controller_test.dart`
 - `test/unit/profile/profile_repository_test.dart`
+- `test/widget/auth_routing_and_onboarding_test.dart`
 - `test/widget/profile_screen_test.dart`
 - `test/features/profile/profile_editing.feature`
 - `test/features/profile/profile_editing_test.dart`

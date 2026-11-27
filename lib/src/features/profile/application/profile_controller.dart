@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:auto_ease/src/features/auth/data/auth_repository.dart';
@@ -9,11 +10,13 @@ part 'profile_controller.g.dart';
 
 @riverpod
 class ProfileController extends _$ProfileController {
-  bool _isMutating = false;
+  int _buildGeneration = 0;
+  Future<void>? _pendingMutation;
 
   @override
   Stream<UserProfile> build() {
-    _isMutating = false;
+    _buildGeneration++;
+    _pendingMutation = null;
     final authRepository = ref.watch(authRepositoryProvider);
     final uid = ref.watch(
       authStateChangesProvider.select((authAsync) {
@@ -47,17 +50,41 @@ class ProfileController extends _$ProfileController {
   }
 
   Future<void> _guardMutation(Future<UserProfile> Function() action) async {
-    if (_isMutating) return;
-    _isMutating = true;
+    final startGeneration = _buildGeneration;
+    final previousPending = _pendingMutation;
+    final completer = Completer<void>();
+    _pendingMutation = completer.future;
+
+    if (previousPending != null) {
+      try {
+        await previousPending;
+      } catch (_) {}
+    }
+
+    if (startGeneration != _buildGeneration) {
+      completer.complete();
+      if (identical(_pendingMutation, completer.future)) {
+        _pendingMutation = null;
+      }
+      return;
+    }
+
     final previousState = state;
     state = const AsyncLoading<UserProfile>().copyWithPrevious(previousState);
     try {
       final updated = await action();
-      state = AsyncData<UserProfile>(updated);
+      if (startGeneration == _buildGeneration) {
+        state = AsyncData<UserProfile>(updated);
+      }
     } catch (e, st) {
-      state = AsyncError<UserProfile>(e, st).copyWithPrevious(previousState);
+      if (startGeneration == _buildGeneration) {
+        state = AsyncError<UserProfile>(e, st).copyWithPrevious(previousState);
+      }
     } finally {
-      _isMutating = false;
+      completer.complete();
+      if (identical(_pendingMutation, completer.future)) {
+        _pendingMutation = null;
+      }
     }
   }
 
@@ -75,9 +102,8 @@ class ProfileController extends _$ProfileController {
     String? phone,
     String? avatarUrl,
   }) async {
-    final previousProfile = state.valueOrNull;
-
     await _guardMutation(() async {
+      final previousProfile = state.valueOrNull;
       final user = _requireAuthenticatedUser();
       final updated = await ref.read(profileRepositoryProvider).updateProfile(
             uid: user.uid,
@@ -93,12 +119,14 @@ class ProfileController extends _$ProfileController {
                 avatarUrl: avatarUrl,
               );
         } catch (e, st) {
-          if (previousProfile != null) {
+          if (previousProfile != null && previousProfile.id == user.uid) {
             try {
               await ref.read(profileRepositoryProvider).updateProfile(
                     uid: user.uid,
                     name: previousProfile.name,
-                    avatarUrl: previousProfile.avatarUrl,
+                    email: previousProfile.email,
+                    phone: previousProfile.phone,
+                    avatarUrl: previousProfile.avatarUrl ?? '',
                   );
               await Future<void>.delayed(Duration.zero);
             } catch (_) {
@@ -133,9 +161,8 @@ class ProfileController extends _$ProfileController {
   }
 
   Future<void> updateRole(AppUserRole role) async {
-    final previousProfileRole = state.valueOrNull?.role;
-
     await _guardMutation(() async {
+      final previousProfileRole = state.valueOrNull?.role;
       final user = _requireAuthenticatedUser();
       final previousRole = previousProfileRole ?? user.role;
       final updated = await ref.read(profileRepositoryProvider).updateProfile(
@@ -161,14 +188,27 @@ class ProfileController extends _$ProfileController {
   }
 
   Future<void> logout() async {
-    await _guardMutation(() async {
+    final previousState = state;
+    _buildGeneration++;
+    _pendingMutation = null;
+    final logoutGeneration = _buildGeneration;
+    state = const AsyncLoading<UserProfile>().copyWithPrevious(previousState);
+    try {
       await ref.read(authRepositoryProvider).signOut();
-      return const UserProfile(
-        id: '',
-        name: '',
-        email: '',
-        phone: '',
-      );
-    });
+      await Future<void>.delayed(Duration.zero);
+      if (logoutGeneration == _buildGeneration ||
+          ref.read(authRepositoryProvider).currentUser == null) {
+        state = const AsyncData<UserProfile>(
+          UserProfile(
+            id: '',
+            name: '',
+            email: '',
+            phone: '',
+          ),
+        );
+      }
+    } catch (e, st) {
+      state = AsyncError<UserProfile>(e, st).copyWithPrevious(previousState);
+    }
   }
 }

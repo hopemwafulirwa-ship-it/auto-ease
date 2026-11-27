@@ -57,22 +57,24 @@ class GlassCard extends StatelessWidget {
             sigmaX: blurStrength,
             sigmaY: blurStrength,
           ),
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: onTap,
+          child: Container(
+            decoration: BoxDecoration(
+              color: backgroundColor ?? defaultBgColor,
               borderRadius: BorderRadius.circular(borderRadius),
-              child: Container(
-                padding: padding,
-                decoration: BoxDecoration(
-                  color: backgroundColor ?? defaultBgColor,
-                  borderRadius: BorderRadius.circular(borderRadius),
-                  border: Border.all(
-                    color: borderColor ?? defaultBorderColor,
-                    width: borderWidth,
-                  ),
+              border: Border.all(
+                color: borderColor ?? defaultBorderColor,
+                width: borderWidth,
+              ),
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(borderRadius),
+                child: Padding(
+                  padding: padding ?? EdgeInsets.zero,
+                  child: child,
                 ),
-                child: child,
               ),
             ),
           ),

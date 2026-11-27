@@ -17,6 +17,9 @@ class _FakePostgrestFilterBuilder extends Fake
   }) async {
     if (errorToThrow != null) {
       if (onError != null) {
+        if (onError is Function(Object, StackTrace)) {
+          return await onError(errorToThrow!, StackTrace.current);
+        }
         return await onError(errorToThrow!);
       }
       throw errorToThrow!;
@@ -25,9 +28,84 @@ class _FakePostgrestFilterBuilder extends Fake
   }
 }
 
+class _FakePostgrestMaybeSingleTransformBuilder extends Fake
+    implements PostgrestTransformBuilder<Map<String, dynamic>?> {
+  final Map<String, dynamic>? rowToReturn;
+  final Object? errorToThrow;
+
+  _FakePostgrestMaybeSingleTransformBuilder({
+    this.rowToReturn,
+    this.errorToThrow,
+  });
+
+  @override
+  Future<R> then<R>(
+    FutureOr<R> Function(Map<String, dynamic>? value) onValue, {
+    Function? onError,
+  }) {
+    final future = errorToThrow != null
+        ? Future<Map<String, dynamic>?>.error(errorToThrow!)
+        : Future<Map<String, dynamic>?>.value(rowToReturn);
+    return future.then(onValue, onError: onError);
+  }
+}
+
+// ignore: must_be_immutable
+class _FakePostgrestSelectFilterBuilder extends Fake
+    implements PostgrestFilterBuilder<List<Map<String, dynamic>>> {
+  final Map<String, Map<String, dynamic>> rowsById;
+  final Object? selectError;
+  String? filteredColumn;
+  Object? filteredValue;
+
+  _FakePostgrestSelectFilterBuilder({
+    required this.rowsById,
+    this.selectError,
+  });
+
+  @override
+  PostgrestFilterBuilder<List<Map<String, dynamic>>> eq(
+    String column,
+    Object value,
+  ) {
+    filteredColumn = column;
+    filteredValue = value;
+    return this;
+  }
+
+  @override
+  PostgrestTransformBuilder<Map<String, dynamic>?> maybeSingle() {
+    final row = filteredColumn == 'id' && filteredValue is String
+        ? rowsById[filteredValue as String]
+        : null;
+    return _FakePostgrestMaybeSingleTransformBuilder(
+      rowToReturn: row,
+      errorToThrow: selectError,
+    );
+  }
+}
+
+// ignore: must_be_immutable
 class _FakeSupabaseQueryBuilder extends Fake implements SupabaseQueryBuilder {
+  final bool Function() hasActiveSession;
   Map<String, dynamic>? lastUpsertedValues;
   Object? upsertError;
+  Object? selectError;
+  final Map<String, Map<String, dynamic>> seededRows = {};
+  _FakePostgrestSelectFilterBuilder? lastSelectBuilder;
+
+  _FakeSupabaseQueryBuilder({required this.hasActiveSession});
+
+  @override
+  PostgrestFilterBuilder<List<Map<String, dynamic>>> select([
+    String columns = '*',
+  ]) {
+    lastSelectBuilder = _FakePostgrestSelectFilterBuilder(
+      rowsById: seededRows,
+      selectError: selectError,
+    );
+    return lastSelectBuilder!;
+  }
 
   @override
   PostgrestFilterBuilder<dynamic> upsert(
@@ -36,6 +114,15 @@ class _FakeSupabaseQueryBuilder extends Fake implements SupabaseQueryBuilder {
     bool ignoreDuplicates = false,
     bool defaultToNull = true,
   }) {
+    if (!hasActiveSession()) {
+      return _FakePostgrestFilterBuilder(
+        errorToThrow: const PostgrestException(
+          message:
+              'new row violates row-level security policy for table "profiles"',
+          code: '42501',
+        ),
+      );
+    }
     if (values is Map<String, dynamic>) {
       lastUpsertedValues = Map<String, dynamic>.from(values);
     }
@@ -46,10 +133,14 @@ class _FakeSupabaseQueryBuilder extends Fake implements SupabaseQueryBuilder {
 class _FakeGoTrueClient extends Fake implements GoTrueClient {
   Object? errorToThrow;
   AuthResponse responseToReturn = AuthResponse();
+  Session? activeSession;
   UserAttributes? lastUpdatedAttributes;
   bool signOutCalled = false;
   final StreamController<AuthState> authStateController =
       StreamController<AuthState>.broadcast();
+
+  @override
+  Session? get currentSession => activeSession;
 
   @override
   Stream<AuthState> get onAuthStateChange => authStateController.stream;
@@ -85,6 +176,7 @@ class _FakeGoTrueClient extends Fake implements GoTrueClient {
     if (errorToThrow != null) {
       throw errorToThrow!;
     }
+    activeSession = responseToReturn.session;
     return responseToReturn;
   }
 
@@ -98,19 +190,23 @@ class _FakeGoTrueClient extends Fake implements GoTrueClient {
     if (errorToThrow != null) {
       throw errorToThrow!;
     }
+    activeSession = responseToReturn.session;
     return responseToReturn;
   }
 
   @override
   Future<void> signOut({SignOutScope scope = SignOutScope.local}) async {
     signOutCalled = true;
+    activeSession = null;
   }
 }
 
 class _FakeSupabaseClient extends Fake implements SupabaseClient {
   final _FakeGoTrueClient _auth = _FakeGoTrueClient();
-  final _FakeSupabaseQueryBuilder _profilesBuilder =
-      _FakeSupabaseQueryBuilder();
+  late final _FakeSupabaseQueryBuilder _profilesBuilder =
+      _FakeSupabaseQueryBuilder(
+    hasActiveSession: () => _auth.currentSession != null,
+  );
   String? lastQueriedTable;
 
   @override
@@ -223,7 +319,7 @@ void main() {
     });
 
     test(
-        'signUpWithEmailAndPassword upserts profiles record when user is returned',
+        'signUpWithEmailAndPassword upserts profiles record when user and session are returned',
         () async {
       const createdUser = User(
         id: 'user-999',
@@ -238,7 +334,14 @@ void main() {
         email: 'maya@example.com',
         createdAt: '2026-01-01T00:00:00Z',
       );
-      fakeSupabase._auth.responseToReturn = AuthResponse(user: createdUser);
+      fakeSupabase._auth.responseToReturn = AuthResponse(
+        user: createdUser,
+        session: Session(
+          accessToken: 'token-999',
+          tokenType: 'bearer',
+          user: createdUser,
+        ),
+      );
 
       await repository.signUpWithEmailAndPassword(
         email: 'maya@example.com',
@@ -256,6 +359,68 @@ void main() {
         'role': 'mechanic',
         'avatar_url': 'https://example.com/maya.png',
       });
+    });
+
+    test(
+        'signUpWithEmailAndPassword skips client profiles upsert when session is null so email-confirmation sign-ups do not fail RLS',
+        () async {
+      const pendingUser = User(
+        id: 'user-pending-1',
+        appMetadata: {},
+        userMetadata: {
+          'name': 'Pending User',
+          'full_name': 'Pending User',
+          'role': 'customer',
+        },
+        aud: 'authenticated',
+        email: 'pending@example.com',
+        createdAt: '2026-01-01T00:00:00Z',
+      );
+      fakeSupabase._auth.responseToReturn = AuthResponse(
+        user: pendingUser,
+        session: null,
+      );
+
+      await repository.signUpWithEmailAndPassword(
+        email: 'pending@example.com',
+        password: 'password123',
+        name: 'Pending User',
+      );
+
+      expect(fakeSupabase.lastQueriedTable, isNull);
+      expect(fakeSupabase._profilesBuilder.lastUpsertedValues, isNull);
+    });
+
+    test(
+        'fetchUserProfile reads public.profiles by id (profiles_select_authenticated) and returns null on missing row or error',
+        () async {
+      fakeSupabase._profilesBuilder.seededRows['mech-777'] = {
+        'id': 'mech-777',
+        'email': 'mech777@example.com',
+        'full_name': 'Master Mechanic',
+        'role': 'mechanic',
+      };
+
+      final fetched = await repository.fetchUserProfile('mech-777');
+      expect(fakeSupabase.lastQueriedTable, 'profiles');
+      expect(fakeSupabase._profilesBuilder.lastSelectBuilder?.filteredColumn, 'id');
+      expect(
+        fakeSupabase._profilesBuilder.lastSelectBuilder?.filteredValue,
+        'mech-777',
+      );
+      expect(fetched?.uid, 'mech-777');
+      expect(fetched?.name, 'Master Mechanic');
+      expect(fetched?.role, AppUserRole.mechanic);
+
+      final missing = await repository.fetchUserProfile('nonexistent');
+      expect(missing, isNull);
+
+      fakeSupabase._profilesBuilder.selectError = const PostgrestException(
+        message: 'permission denied for table profiles',
+        code: '42501',
+      );
+      final denied = await repository.fetchUserProfile('mech-777');
+      expect(denied, isNull);
     });
 
     test(
@@ -423,6 +588,73 @@ void main() {
         'role': 'mechanic',
         'avatar_url': 'https://example.com/jane.png',
       });
+    });
+
+    test(
+        'updateUserMetadata clears avatar_url to null when empty string is passed',
+        () async {
+      await repository.updateUserMetadata(avatarUrl: '');
+
+      expect(fakeSupabase._auth.lastUpdatedAttributes?.data, {
+        'avatar_url': null,
+      });
+    });
+
+    test(
+        'updateUserMetadata preserves AuthException type, maps real network errors to kNetworkErrorMessage, and maps unexpected errors to fallback message',
+        () async {
+      fakeSupabase._auth.errorToThrow =
+          const AuthException('Token expired', statusCode: '401');
+
+      await expectLater(
+        repository.updateUserMetadata(name: 'Jane'),
+        throwsA(
+          isA<AuthException>().having((e) => e.message, 'message', 'Token expired'),
+        ),
+      );
+
+      fakeSupabase._auth.errorToThrow = AuthRetryableFetchException(
+        message: 'SocketException: Network is unreachable',
+      );
+
+      await expectLater(
+        repository.updateUserMetadata(name: 'Jane'),
+        throwsA(
+          isA<AuthException>().having(
+            (e) => e.message,
+            'message',
+            AuthRepository.kNetworkErrorMessage,
+          ),
+        ),
+      );
+
+      fakeSupabase._auth.errorToThrow = Exception(
+        "ClientException with SocketException: Failed host lookup: 'example.supabase.co'",
+      );
+
+      await expectLater(
+        repository.updateUserMetadata(name: 'Jane'),
+        throwsA(
+          isA<AuthException>().having(
+            (e) => e.message,
+            'message',
+            AuthRepository.kNetworkErrorMessage,
+          ),
+        ),
+      );
+
+      fakeSupabase._auth.errorToThrow = Exception('Unexpected internal crash');
+
+      await expectLater(
+        repository.updateUserMetadata(name: 'Jane'),
+        throwsA(
+          isA<AuthException>().having(
+            (e) => e.message,
+            'message',
+            'Failed to update user metadata',
+          ),
+        ),
+      );
     });
   });
 }

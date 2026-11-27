@@ -27,16 +27,24 @@ class HomeScreen extends ConsumerWidget {
               child: Row(
                 children: [
                   profileValue.when(
-                    data: (profile) => CircleAvatar(
-                      radius: 28,
-                      backgroundColor: colorScheme.primaryContainer,
-                      backgroundImage: profile.avatarUrl != null 
-                          ? NetworkImage(profile.avatarUrl!) 
-                          : null,
-                      child: profile.avatarUrl == null
-                          ? Icon(Icons.person, color: colorScheme.onPrimaryContainer)
-                          : null,
-                    ),
+                    data: (profile) {
+                      final hasAvatar = profile.avatarUrl != null &&
+                          profile.avatarUrl!.isNotEmpty;
+                      return CircleAvatar(
+                        radius: 28,
+                        backgroundColor: colorScheme.primaryContainer,
+                        backgroundImage:
+                            hasAvatar ? NetworkImage(profile.avatarUrl!) : null,
+                        onBackgroundImageError:
+                            hasAvatar ? (_, __) {} : null,
+                        child: !hasAvatar
+                            ? Icon(
+                                Icons.person,
+                                color: colorScheme.onPrimaryContainer,
+                              )
+                            : null,
+                      );
+                    },
                     loading: () => CircleAvatar(
                       radius: 28,
                       backgroundColor: colorScheme.primaryContainer,
@@ -60,7 +68,9 @@ class HomeScreen extends ConsumerWidget {
                       ),
                       Text(
                         profileValue.when(
-                          data: (p) => p.name.isNotEmpty ? p.name : (p.email.split('@').first),
+                          data: (p) => p.name.isNotEmpty
+                              ? p.name
+                              : (p.email.split('@').first),
                           loading: () => '...',
                           error: (_, __) => 'User',
                         ),
@@ -77,8 +87,8 @@ class HomeScreen extends ConsumerWidget {
                     },
                     icon: const Icon(Icons.logout),
                     style: IconButton.styleFrom(
-                      backgroundColor: colorScheme.surfaceContainerHighest
-                          .withOpacity(0.3),
+                      backgroundColor:
+                          colorScheme.surfaceContainerHighest.withOpacity(0.3),
                     ),
                   ),
                 ],
@@ -252,7 +262,7 @@ class HomeScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 16),
                   SizedBox(
-                    height: 160,
+                    height: 212,
                     child: ListView(
                       scrollDirection: Axis.horizontal,
                       clipBehavior: Clip.none,
@@ -298,8 +308,7 @@ class HomeScreen extends ConsumerWidget {
         width: 100,
         padding: const EdgeInsets.symmetric(vertical: 20),
         decoration: BoxDecoration(
-          color:
-              theme.colorScheme.surfaceContainerHighest.withOpacity(0.3),
+          color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.3),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: theme.colorScheme.outline.withValues(alpha: 0.1),

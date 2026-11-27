@@ -132,7 +132,11 @@ AS $$
 DECLARE
   v_name text;
 BEGIN
-  v_name := COALESCE(NEW.full_name, NEW.name);
+  v_name := CASE
+    WHEN NEW.full_name IS DISTINCT FROM OLD.full_name THEN NEW.full_name
+    WHEN NEW.name IS DISTINCT FROM OLD.name THEN NEW.name
+    ELSE COALESCE(NEW.full_name, NEW.name)
+  END;
 
   UPDATE auth.users
   SET raw_user_meta_data = COALESCE(raw_user_meta_data, '{}'::jsonb) || jsonb_build_object(

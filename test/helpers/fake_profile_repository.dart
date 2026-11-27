@@ -11,7 +11,9 @@ class FakeProfileRepository implements ProfileRepository {
   final FakeAuthRepository? authRepository;
   String? authorizedUid;
   bool shouldFail = false;
+  bool delayInitialEmission = false;
   Object? customError;
+  Completer<void>? updateGate;
 
   FakeProfileRepository({
     UserProfile? initialProfile,
@@ -32,22 +34,30 @@ class FakeProfileRepository implements ProfileRepository {
     }
   }
 
+  void emitError(Object error, [StackTrace stackTrace = StackTrace.empty]) {
+    if (!_profileStreamController.isClosed) {
+      _profileStreamController.addError(error, stackTrace);
+    }
+  }
+
   String? get _effectiveAuthorizedUid =>
       authorizedUid ?? authRepository?.currentUser?.uid;
 
   @override
   Stream<UserProfile> watchProfile(AppUser user) {
     return Stream<UserProfile>.multi((controller) {
-      final existing = _profiles[user.uid] ??
-          UserProfile(
-            id: user.uid,
-            name: user.name ?? '',
-            email: user.email,
-            phone: '',
-            role: user.role,
-          );
-      _profiles[user.uid] = existing;
-      controller.add(existing);
+      if (!delayInitialEmission) {
+        final existing = _profiles[user.uid] ??
+            UserProfile(
+              id: user.uid,
+              name: user.name ?? '',
+              email: user.email,
+              phone: '',
+              role: user.role,
+            );
+        _profiles[user.uid] = existing;
+        controller.add(existing);
+      }
 
       final sub = _profileStreamController.stream
           .where((profile) => profile.id == user.uid)
@@ -70,6 +80,9 @@ class FakeProfileRepository implements ProfileRepository {
     bool? darkModeEnabled,
     AppUserRole? role,
   }) async {
+    if (updateGate != null) {
+      await updateGate!.future;
+    }
     if (customError != null) {
       throw customError!;
     }
@@ -81,7 +94,10 @@ class FakeProfileRepository implements ProfileRepository {
     }
 
     final activeUid = _effectiveAuthorizedUid;
-    if (activeUid != null && uid != activeUid) {
+    final isUnauthenticatedSession = authorizedUid == null &&
+        authRepository != null &&
+        authRepository!.currentUser == null;
+    if (isUnauthenticatedSession || (activeUid != null && uid != activeUid)) {
       throw const PostgrestException(
         message:
             'new row violates row-level security policy for table "profiles"',
@@ -101,7 +117,10 @@ class FakeProfileRepository implements ProfileRepository {
       name: name ?? current.name,
       email: email ?? current.email,
       phone: phone ?? current.phone,
-      avatarUrl: avatarUrl ?? current.avatarUrl,
+      avatarUrl: (avatarUrl != null && avatarUrl.isNotEmpty)
+          ? avatarUrl
+          : current.avatarUrl,
+      clearAvatarUrl: avatarUrl != null && avatarUrl.isEmpty,
       notificationsEnabled:
           notificationsEnabled ?? current.notificationsEnabled,
       darkModeEnabled: darkModeEnabled ?? current.darkModeEnabled,

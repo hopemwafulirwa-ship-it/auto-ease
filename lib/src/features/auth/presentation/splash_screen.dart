@@ -62,7 +62,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       ensureSupabaseInitialized(),
     ]);
 
-    if (!_isStillOnSplashRoute) return;
+    if (!mounted || !_isStillOnSplashRoute) return;
 
     try {
       final currentUser = ref.read(authRepositoryProvider).currentUser;
@@ -70,14 +70,14 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
         final target = currentUser.role == AppUserRole.mechanic
             ? '/mechanic/home'
             : '/home';
-        if (_isStillOnSplashRoute) context.go(target);
+        if (mounted && _isStillOnSplashRoute) context.go(target);
         return;
       }
 
       final localStorage = await LocalStorageService.init();
       final isFirstTime = localStorage.getIsFirstTime();
 
-      if (!_isStillOnSplashRoute) return;
+      if (!mounted || !_isStillOnSplashRoute) return;
 
       if (isFirstTime) {
         context.go('/onboarding');
@@ -86,7 +86,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       }
     } catch (e) {
       // Fallback in case of error
-      if (_isStillOnSplashRoute) context.go('/login');
+      if (mounted && _isStillOnSplashRoute) context.go('/login');
     }
   }
 

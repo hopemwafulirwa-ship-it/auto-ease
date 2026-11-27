@@ -76,6 +76,10 @@ void main() {
       expect(copy.role, AppUserRole.mechanic);
       expect(copy.notificationsEnabled, isFalse);
       expect(copy.darkModeEnabled, isTrue);
+
+      final cleared = copy.copyWith(clearAvatarUrl: true);
+      expect(cleared.avatarUrl, isNull);
+      expect(cleared.name, 'New Name');
     });
 
     test('fromJson and toJson serialize role and dual name/full_name keys', () {
@@ -111,16 +115,42 @@ void main() {
       expect(output['dark_mode_enabled'], isTrue);
     });
 
-    test('fromJson defaults unknown or null role to AppUserRole.customer', () {
-      final profile = UserProfile.fromJson({
+    test(
+        'fromJson defaults unknown or null role, missing optional fields, and prefers full_name over name',
+        () {
+      final invalidRoleProfile = UserProfile.fromJson({
         'id': 'u_1',
         'name': 'Fallback User',
         'email': 'fallback@test.com',
         'role': 'invalid_role',
       });
 
-      expect(profile.role, AppUserRole.customer);
-      expect(profile.toString(), contains('role: AppUserRole.customer'));
+      expect(invalidRoleProfile.role, AppUserRole.customer);
+      expect(invalidRoleProfile.phone, isEmpty);
+      expect(invalidRoleProfile.notificationsEnabled, isTrue);
+      expect(invalidRoleProfile.darkModeEnabled, isFalse);
+      expect(
+        invalidRoleProfile.toString(),
+        contains('role: AppUserRole.customer'),
+      );
+
+      final nullRoleAndPrecedence = UserProfile.fromJson({
+        'id': 'u_2',
+        'full_name': 'Preferred Full Name',
+        'name': 'Legacy Name',
+        'email': null,
+        'phone': null,
+        'role': null,
+        'notifications_enabled': null,
+        'dark_mode_enabled': null,
+      });
+
+      expect(nullRoleAndPrecedence.name, 'Preferred Full Name');
+      expect(nullRoleAndPrecedence.email, isEmpty);
+      expect(nullRoleAndPrecedence.phone, isEmpty);
+      expect(nullRoleAndPrecedence.role, AppUserRole.customer);
+      expect(nullRoleAndPrecedence.notificationsEnabled, isTrue);
+      expect(nullRoleAndPrecedence.darkModeEnabled, isFalse);
     });
   });
 }
