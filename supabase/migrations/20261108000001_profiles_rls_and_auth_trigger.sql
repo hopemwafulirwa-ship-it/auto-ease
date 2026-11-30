@@ -27,6 +27,10 @@ ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT 
 
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 
+REVOKE ALL ON TABLE public.profiles FROM PUBLIC, anon;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.profiles TO authenticated;
+GRANT ALL ON TABLE public.profiles TO service_role;
+
 -- Remove legacy policy names if present
 DROP POLICY IF EXISTS "Authenticated users can view profiles" ON public.profiles;
 DROP POLICY IF EXISTS "Users can insert own profile" ON public.profiles;

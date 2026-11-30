@@ -76,3 +76,7 @@ htmlcov/
 
 # Widget Preview related
 .widget_preview/
+
+# Supabase CLI local state
+supabase/.branches/
+supabase/.temp/

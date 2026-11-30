@@ -1,0 +1,51 @@
+name: Story 1.2 Automated Verification CI
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+      - 'feature/**'
+  pull_request:
+
+jobs:
+  flutter-story-1-2-verify:
+    name: Flutter Static Analysis, 3-Tier Tests & Coverage
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install Dart & Flutter dependencies
+        run: flutter pub get
+
+      - name: Run Story 1.2 verification gate
+        run: ./scripts/verify_story_1_2.sh
+
+  supabase-pgtap-rls:
+    name: Supabase Postgres RLS & Trigger pgTAP Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Start local Supabase Postgres & Auth stack
+        run: supabase start -x vector,logflare,imgproxy,studio
+
+      - name: Run pgTAP database tests
+        run: supabase test db
+
+      - name: Stop local Supabase stack
+        if: always()
+        run: supabase stop
