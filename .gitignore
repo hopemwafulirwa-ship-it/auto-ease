@@ -80,3 +80,8 @@ htmlcov/
 # Supabase CLI local state
 supabase/.branches/
 supabase/.temp/
+
+# Playwright E2E artifacts
+e2e/playwright-report/
+e2e/test-results/
+e2e/blob-report/

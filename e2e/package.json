@@ -1,0 +1,20 @@
+{
+  "name": "auto-ease-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "serve": "node serve_web.mjs",
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "test:visual": "E2E_SLOW_MO=500 playwright test --headed",
+    "test:record": "E2E_VIDEO=on playwright test",
+    "test:ui": "playwright test --ui",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}

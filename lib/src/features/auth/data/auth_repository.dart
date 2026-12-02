@@ -14,6 +14,7 @@ class AuthRepository {
       'Unable to connect to the server. Please check your internet connection and try again.';
 
   final SupabaseClient? _injectedSupabase;
+  Completer<SupabaseClient>? _clientReadyCompleter;
   AuthRepository([this._injectedSupabase]);
 
   SupabaseClient? get _supabaseOrNull {
@@ -34,6 +35,9 @@ class AuthRepository {
     if (client == null) {
       throw Exception(kNetworkErrorMessage);
     }
+    if (_clientReadyCompleter != null && !_clientReadyCompleter!.isCompleted) {
+      _clientReadyCompleter!.complete(client);
+    }
     return client;
   }
 
@@ -43,7 +47,8 @@ class AuthRepository {
       await ensureSupabaseInitialized();
       client = _supabaseOrNull;
     }
-    if (client == null) return;
+    client ??= await (_clientReadyCompleter ??= Completer<SupabaseClient>())
+        .future;
     yield* client.auth.onAuthStateChange.map((data) {
       final user = data.session?.user;
       return user != null ? AppUser.fromSupabaseUser(user) : null;
@@ -71,7 +76,7 @@ class AuthRepository {
     }
   }
 
-  Future<void> signUpWithEmailAndPassword({
+  Future<SignUpResult> signUpWithEmailAndPassword({
     required String email,
     required String password,
     String? name,
@@ -82,6 +87,7 @@ class AuthRepository {
       final response = await client.auth.signUp(
         email: email,
         password: password,
+        emailRedirectTo: supabaseAuthRedirectUrl,
         data: {
           if (name != null) 'name': name,
           if (name != null) 'full_name': name,
@@ -90,41 +96,55 @@ class AuthRepository {
       );
 
       final user = response.user;
-      if (user != null && response.session != null) {
-        // Persist corresponding record in profiles table with role metadata.
+      if (user == null) {
+        throw Exception('Sign up failed. Please try again.');
+      }
+
+      if (response.session == null) {
+        // Supabase anti-enumeration duplicate signup returns HTTP 200 with
+        // session == null and an explicit empty identities list.
+        final identities = user.identities;
+        if (identities != null && identities.isEmpty) {
+          throw Exception('An account with this email already exists');
+        }
         // When response.session == null (email confirmation enabled),
         // public.handle_new_user() seeds public.profiles server-side so
         // unauthenticated anon upserts do not fail RLS (42501).
-        try {
-          await client.from('profiles').upsert({
-            'id': user.id,
-            'email': email,
-            'name': name,
-            'full_name': name,
-            'role': role.name,
-            'avatar_url': user.userMetadata?['avatar_url'],
-          });
-        } on PostgrestException catch (e) {
-          debugPrint('Error creating profile: $e');
-          if (response.session != null) {
-            try {
-              await client.auth.signOut();
-            } catch (_) {}
-          }
-          throw Exception('Failed to save user profile: ${e.message}');
-        } catch (e) {
-          debugPrint('Error creating profile: $e');
-          if (response.session != null) {
-            try {
-              await client.auth.signOut();
-            } catch (_) {}
-          }
-          if (_isNetworkError(e)) {
-            throw Exception(kNetworkErrorMessage);
-          }
-          throw Exception('Failed to save user profile');
-        }
+        return SignUpResult.emailConfirmationRequired;
       }
+
+      // Persist corresponding record in profiles table with role metadata.
+      try {
+        await client.from('profiles').upsert({
+          'id': user.id,
+          'email': email,
+          'name': name,
+          'full_name': name,
+          'role': role.name,
+          'avatar_url': user.userMetadata?['avatar_url'],
+        });
+      } on PostgrestException catch (e) {
+        debugPrint('Error creating profile: $e');
+        if (response.session != null) {
+          try {
+            await client.auth.signOut();
+          } catch (_) {}
+        }
+        throw Exception('Failed to save user profile: ${e.message}');
+      } catch (e) {
+        debugPrint('Error creating profile: $e');
+        if (response.session != null) {
+          try {
+            await client.auth.signOut();
+          } catch (_) {}
+        }
+        if (_isNetworkError(e)) {
+          throw Exception(kNetworkErrorMessage);
+        }
+        throw Exception('Failed to save user profile');
+      }
+
+      return SignUpResult.signedIn;
     } on AuthException catch (e) {
       throw _handleAuthException(e);
     } on Exception catch (e) {
@@ -216,6 +236,25 @@ class AuthRepository {
       Error.throwWithStackTrace(
         const AuthException('Failed to update user metadata'),
         st,
+      );
+    }
+  }
+
+  Future<void> resetPasswordForEmail(String email) async {
+    try {
+      final client = await _requireClient();
+      await client.auth.resetPasswordForEmail(
+        email,
+        redirectTo: supabaseAuthRedirectUrl,
+      );
+    } on AuthException catch (e) {
+      throw _handleAuthException(e);
+    } catch (e) {
+      if (_isNetworkError(e)) {
+        throw Exception(kNetworkErrorMessage);
+      }
+      throw Exception(
+        'An unexpected error occurred while sending the reset link',
       );
     }
   }

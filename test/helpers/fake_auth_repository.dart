@@ -7,6 +7,7 @@ class FakeAuthRepository implements AuthRepository {
   final _authStateController = StreamController<AppUser?>.broadcast();
   AppUser? _currentUser;
   bool shouldFail = false;
+  bool requireEmailConfirmation = false;
   String failureMessage = 'Authentication failed';
 
   String? lastSignInEmail;
@@ -18,6 +19,7 @@ class FakeAuthRepository implements AuthRepository {
   String? lastUpdatedName;
   AppUserRole? lastUpdatedRole;
   String? lastUpdatedAvatarUrl;
+  String? lastResetPasswordEmail;
   int updateUserMetadataCallCount = 0;
   bool signOutCalled = false;
 
@@ -56,7 +58,7 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> signUpWithEmailAndPassword({
+  Future<SignUpResult> signUpWithEmailAndPassword({
     required String email,
     required String password,
     String? name,
@@ -69,6 +71,9 @@ class FakeAuthRepository implements AuthRepository {
     lastSignUpPassword = password;
     lastSignUpName = name;
     lastSignUpRole = role;
+    if (requireEmailConfirmation) {
+      return SignUpResult.emailConfirmationRequired;
+    }
     _currentUser = AppUser(
       uid: 'uid-2',
       email: email,
@@ -78,6 +83,7 @@ class FakeAuthRepository implements AuthRepository {
     if (!_authStateController.isClosed) {
       _authStateController.add(_currentUser);
     }
+    return SignUpResult.signedIn;
   }
 
   @override
@@ -108,6 +114,14 @@ class FakeAuthRepository implements AuthRepository {
     if (!_authStateController.isClosed) {
       _authStateController.add(_currentUser);
     }
+  }
+
+  @override
+  Future<void> resetPasswordForEmail(String email) async {
+    if (shouldFail) {
+      throw Exception(failureMessage);
+    }
+    lastResetPasswordEmail = email;
   }
 
   @override

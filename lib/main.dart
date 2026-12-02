@@ -1,13 +1,19 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:auto_ease/src/common/supabase_config.dart';
 import 'package:auto_ease/src/common/theme/app_theme.dart';
 import 'package:auto_ease/src/features/profile/application/profile_controller.dart';
 import 'package:auto_ease/src/routing/app_router.dart';
 
+const bool _enableSemantics = bool.fromEnvironment('ENABLE_SEMANTICS');
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  if (_enableSemantics) {
+    SemanticsBinding.instance.ensureSemantics();
+  }
   unawaited(ensureSupabaseInitialized());
   runApp(const ProviderScope(child: AutoEaseApp()));
 }

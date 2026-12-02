@@ -20,21 +20,32 @@ class AuthController extends _$AuthController {
     );
   }
 
-  Future<void> signUpWithEmailAndPassword({
+  Future<SignUpResult?> signUpWithEmailAndPassword({
     required String email,
     required String password,
     String? name,
     AppUserRole role = AppUserRole.customer,
   }) async {
     state = const AsyncValue.loading();
+    SignUpResult? result;
+    state = await AsyncValue.guard(() async {
+      result =
+          await ref.read(authRepositoryProvider).signUpWithEmailAndPassword(
+                email: email,
+                password: password,
+                name: name,
+                role: role,
+              );
+    });
+    return state.hasError ? null : result;
+  }
+
+  Future<bool> resetPasswordForEmail(String email) async {
+    state = const AsyncValue.loading();
     state = await AsyncValue.guard(
-      () => ref.read(authRepositoryProvider).signUpWithEmailAndPassword(
-            email: email,
-            password: password,
-            name: name,
-            role: role,
-          ),
+      () => ref.read(authRepositoryProvider).resetPasswordForEmail(email),
     );
+    return !state.hasError;
   }
 
   Future<void> signOut() async {

@@ -125,5 +125,79 @@ void main() {
         findsOneWidget,
       );
     });
+
+    testWidgets(
+        'displays verification notification and pending confirmation state when email confirmation is required',
+        (tester) async {
+      fakeRepo.requireEmailConfirmation = true;
+
+      await tester.pumpWidget(buildSubject());
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'Full Name'), 'Jane');
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'Email Address'),
+          'jane@example.com');
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'Password'), 'password123');
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'Confirm Password'),
+          'password123');
+
+      final signUpButton = find.widgetWithText(FilledButton, 'Sign Up');
+      await tester.ensureVisible(signUpButton);
+      await tester.tap(signUpButton);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+            'Account created! Please check your email to verify your account.'),
+        findsOneWidget,
+      );
+      expect(find.text('Verify Your Email'), findsOneWidget);
+      expect(find.text('Check your inbox'), findsOneWidget);
+      expect(find.textContaining('jane@example.com'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Go to Login'), findsOneWidget);
+
+      // Wait for the floating SnackBar to dismiss before tapping the lower button.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+
+      final resetButton = find.widgetWithText(TextButton, 'Use a different email');
+      await tester.ensureVisible(resetButton);
+      await tester.tap(resetButton);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Create Account'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Sign Up'), findsOneWidget);
+    });
+
+    testWidgets(
+        'displays success SnackBar on immediate sign up when remaining on screen',
+        (tester) async {
+      fakeRepo.requireEmailConfirmation = false;
+
+      await tester.pumpWidget(buildSubject());
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'Full Name'), 'Jane');
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'Email Address'),
+          'jane@example.com');
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'Password'), 'password123');
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'Confirm Password'),
+          'password123');
+
+      final signUpButton = find.widgetWithText(FilledButton, 'Sign Up');
+      await tester.ensureVisible(signUpButton);
+      await tester.tap(signUpButton);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Account created successfully!'), findsOneWidget);
+    });
   });
 }

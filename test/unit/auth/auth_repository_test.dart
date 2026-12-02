@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:auto_ease/src/common/supabase_config.dart';
 import 'package:auto_ease/src/features/auth/data/auth_repository.dart';
 import 'package:auto_ease/src/features/auth/domain/app_user.dart';
 import 'package:auto_ease/src/features/profile/domain/user_profile.dart';
@@ -135,6 +136,9 @@ class _FakeGoTrueClient extends Fake implements GoTrueClient {
   AuthResponse responseToReturn = AuthResponse();
   Session? activeSession;
   UserAttributes? lastUpdatedAttributes;
+  String? lastSignUpEmailRedirectTo;
+  String? lastResetPasswordEmail;
+  String? lastResetPasswordRedirectTo;
   bool signOutCalled = false;
   final StreamController<AuthState> authStateController =
       StreamController<AuthState>.broadcast();
@@ -173,11 +177,25 @@ class _FakeGoTrueClient extends Fake implements GoTrueClient {
     String? captchaToken,
     OtpChannel channel = OtpChannel.sms,
   }) async {
+    lastSignUpEmailRedirectTo = emailRedirectTo;
     if (errorToThrow != null) {
       throw errorToThrow!;
     }
     activeSession = responseToReturn.session;
     return responseToReturn;
+  }
+
+  @override
+  Future<void> resetPasswordForEmail(
+    String email, {
+    String? redirectTo,
+    String? captchaToken,
+  }) async {
+    lastResetPasswordEmail = email;
+    lastResetPasswordRedirectTo = redirectTo;
+    if (errorToThrow != null) {
+      throw errorToThrow!;
+    }
   }
 
   @override
@@ -343,13 +361,18 @@ void main() {
         ),
       );
 
-      await repository.signUpWithEmailAndPassword(
+      final result = await repository.signUpWithEmailAndPassword(
         email: 'maya@example.com',
         password: 'password123',
         name: 'Maya Mechanic',
         role: AppUserRole.mechanic,
       );
 
+      expect(result, SignUpResult.signedIn);
+      expect(
+        fakeSupabase._auth.lastSignUpEmailRedirectTo,
+        supabaseAuthRedirectUrl,
+      );
       expect(fakeSupabase.lastQueriedTable, 'profiles');
       expect(fakeSupabase._profilesBuilder.lastUpsertedValues, {
         'id': 'user-999',
@@ -381,14 +404,72 @@ void main() {
         session: null,
       );
 
-      await repository.signUpWithEmailAndPassword(
+      final result = await repository.signUpWithEmailAndPassword(
         email: 'pending@example.com',
         password: 'password123',
         name: 'Pending User',
       );
 
+      expect(result, SignUpResult.emailConfirmationRequired);
       expect(fakeSupabase.lastQueriedTable, isNull);
       expect(fakeSupabase._profilesBuilder.lastUpsertedValues, isNull);
+    });
+
+    test(
+        'signUpWithEmailAndPassword throws when session is null and user identities list is empty',
+        () async {
+      const duplicateUser = User(
+        id: 'user-dup-1',
+        appMetadata: {},
+        userMetadata: {'role': 'customer'},
+        aud: 'authenticated',
+        email: 'existing@example.com',
+        createdAt: '2026-01-01T00:00:00Z',
+        identities: [],
+      );
+      fakeSupabase._auth.responseToReturn = AuthResponse(
+        user: duplicateUser,
+        session: null,
+      );
+
+      await expectLater(
+        repository.signUpWithEmailAndPassword(
+          email: 'existing@example.com',
+          password: 'password123',
+          name: 'Existing User',
+        ),
+        throwsA(
+          predicate(
+            (e) =>
+                e is Exception &&
+                e
+                    .toString()
+                    .contains('An account with this email already exists'),
+          ),
+        ),
+      );
+    });
+
+    test('signUpWithEmailAndPassword throws when response user is null',
+        () async {
+      fakeSupabase._auth.responseToReturn = AuthResponse(
+        user: null,
+        session: null,
+      );
+
+      await expectLater(
+        repository.signUpWithEmailAndPassword(
+          email: 'nobody@example.com',
+          password: 'password123',
+        ),
+        throwsA(
+          predicate(
+            (e) =>
+                e is Exception &&
+                e.toString().contains('Sign up failed. Please try again.'),
+          ),
+        ),
+      );
     });
 
     test(
@@ -403,7 +484,8 @@ void main() {
 
       final fetched = await repository.fetchUserProfile('mech-777');
       expect(fakeSupabase.lastQueriedTable, 'profiles');
-      expect(fakeSupabase._profilesBuilder.lastSelectBuilder?.filteredColumn, 'id');
+      expect(fakeSupabase._profilesBuilder.lastSelectBuilder?.filteredColumn,
+          'id');
       expect(
         fakeSupabase._profilesBuilder.lastSelectBuilder?.filteredValue,
         'mech-777',
@@ -609,7 +691,8 @@ void main() {
       await expectLater(
         repository.updateUserMetadata(name: 'Jane'),
         throwsA(
-          isA<AuthException>().having((e) => e.message, 'message', 'Token expired'),
+          isA<AuthException>()
+              .having((e) => e.message, 'message', 'Token expired'),
         ),
       );
 
@@ -652,6 +735,50 @@ void main() {
             (e) => e.message,
             'message',
             'Failed to update user metadata',
+          ),
+        ),
+      );
+    });
+
+    test('resetPasswordForEmail delegates email and redirectTo to Supabase Auth',
+        () async {
+      await repository.resetPasswordForEmail('user@example.com');
+
+      expect(fakeSupabase._auth.lastResetPasswordEmail, 'user@example.com');
+      expect(
+        fakeSupabase._auth.lastResetPasswordRedirectTo,
+        supabaseAuthRedirectUrl,
+      );
+    });
+
+    test(
+        'resetPasswordForEmail maps AuthException and network errors consistently',
+        () async {
+      fakeSupabase._auth.errorToThrow =
+          const AuthException('Email rate limit exceeded');
+
+      await expectLater(
+        repository.resetPasswordForEmail('user@example.com'),
+        throwsA(
+          predicate(
+            (e) =>
+                e is Exception &&
+                e.toString().contains('Email rate limit exceeded'),
+          ),
+        ),
+      );
+
+      fakeSupabase._auth.errorToThrow = AuthRetryableFetchException(
+        message: 'SocketException: Network is unreachable',
+      );
+
+      await expectLater(
+        repository.resetPasswordForEmail('user@example.com'),
+        throwsA(
+          predicate(
+            (e) =>
+                e is Exception &&
+                e.toString().contains(AuthRepository.kNetworkErrorMessage),
           ),
         ),
       );

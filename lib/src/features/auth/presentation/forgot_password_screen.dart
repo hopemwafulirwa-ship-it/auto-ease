@@ -1,20 +1,24 @@
 import 'package:flutter/material.dart';
-import 'package:auto_ease/src/common/widgets/gradient_background.dart';
-import 'package:auto_ease/src/common/widgets/glass_card.dart';
-import 'package:auto_ease/src/common/widgets/animated_button.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:auto_ease/src/common/utils/animation_extensions.dart';
+import 'package:auto_ease/src/common/utils/async_value_ui.dart';
+import 'package:auto_ease/src/common/widgets/animated_button.dart';
+import 'package:auto_ease/src/common/widgets/glass_card.dart';
+import 'package:auto_ease/src/common/widgets/gradient_background.dart';
+import 'package:auto_ease/src/features/auth/application/auth_controller.dart';
 
-class ForgotPasswordScreen extends StatefulWidget {
+class ForgotPasswordScreen extends ConsumerStatefulWidget {
   const ForgotPasswordScreen({super.key});
 
   @override
-  State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
+  ConsumerState<ForgotPasswordScreen> createState() =>
+      _ForgotPasswordScreenState();
 }
 
-class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
+class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
-  bool _isLoading = false;
   bool _isSuccess = false;
 
   @override
@@ -23,24 +27,35 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     super.dispose();
   }
 
+  void _navigateBack() {
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      if (router.canPop()) {
+        router.pop();
+      } else {
+        router.go('/login');
+      }
+      return;
+    }
+    Navigator.maybeOf(context)?.maybePop();
+  }
+
   Future<void> _sendResetLink() async {
     if (!_formKey.currentState!.validate()) {
       return;
     }
 
-    setState(() => _isLoading = true);
+    final email = _emailController.text.trim();
+    final success = await ref
+        .read(authControllerProvider.notifier)
+        .resetPasswordForEmail(email);
 
-    // Simulate API call
-    await Future.delayed(const Duration(seconds: 2));
+    if (!mounted || !success) return;
 
-    if (mounted) {
-      setState(() {
-        _isLoading = false;
-        _isSuccess = true;
-      });
-
-      // Show success message
-      ScaffoldMessenger.of(context).showSnackBar(
+    setState(() => _isSuccess = true);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
         SnackBar(
           content: const Row(
             children: [
@@ -56,19 +71,18 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           ),
         ),
       );
-
-      // Auto-dismiss after showing success if still the active route
-      final route = ModalRoute.of(context);
-      Future.delayed(const Duration(seconds: 2), () {
-        if (mounted && (route?.isCurrent ?? false)) {
-          Navigator.of(context).pop();
-        }
-      });
-    }
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<AsyncValue<void>>(
+      authControllerProvider,
+      (previous, state) =>
+          state.showAlertDialogOnError(context, previous: previous),
+    );
+
+    final authState = ref.watch(authControllerProvider);
+    final isLoading = authState.isLoading;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
@@ -79,7 +93,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: isLoading ? null : _navigateBack,
         ).fadeInSlideLeft(),
       ),
       body: GradientBackground.subtle(
@@ -138,7 +152,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         // Email Field
                         TextFormField(
                           controller: _emailController,
-                          enabled: !_isLoading && !_isSuccess,
+                          enabled: !isLoading && !_isSuccess,
                           keyboardType: TextInputType.emailAddress,
                           autofillHints: const [AutofillHints.email],
                           decoration: InputDecoration(
@@ -156,15 +170,15 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                                 : null,
                           ),
                           validator: (value) {
-                            if (value == null || value.isEmpty) {
+                            final trimmed = value?.trim() ?? '';
+                            if (trimmed.isEmpty) {
                               return 'Please enter your email';
                             }
 
-                            // Email validation regex
                             final emailRegex = RegExp(
-                              r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$',
+                              r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
                             );
-                            if (!emailRegex.hasMatch(value)) {
+                            if (!emailRegex.hasMatch(trimmed)) {
                               return 'Please enter a valid email address';
                             }
 
@@ -178,8 +192,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
                         // Submit Button
                         AnimatedButton(
-                          onPressed: _isSuccess ? null : _sendResetLink,
-                          isLoading: _isLoading,
+                          onPressed:
+                              (_isSuccess || isLoading) ? null : _sendResetLink,
+                          isLoading: isLoading,
                           child: Text(
                             _isSuccess ? 'Link Sent!' : 'Send Reset Link',
                             style: const TextStyle(
@@ -195,9 +210,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
                         // Back to Login
                         TextButton.icon(
-                          onPressed: _isLoading
-                              ? null
-                              : () => Navigator.of(context).pop(),
+                          onPressed: isLoading ? null : _navigateBack,
                           icon: const Icon(Icons.arrow_back, size: 18),
                           label: const Text('Back to Login'),
                         ).fadeInSlideUp(

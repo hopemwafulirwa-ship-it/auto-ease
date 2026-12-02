@@ -5,6 +5,14 @@ enum AppUserRole {
   mechanic,
 }
 
+enum SignUpResult {
+  /// User was created and an authenticated session is immediately active.
+  signedIn,
+
+  /// User was created, but email confirmation is required before signing in.
+  emailConfirmationRequired,
+}
+
 class AppUser {
   final String uid;
   final String email;
