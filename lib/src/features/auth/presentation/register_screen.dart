@@ -114,8 +114,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           children: [
             // Header Section
             Container(
-              height: 240,
+              constraints: const BoxConstraints(minHeight: 240),
               width: double.infinity,
+              clipBehavior: Clip.hardEdge,
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
@@ -131,6 +132,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 ),
               ),
               child: Stack(
+                alignment: Alignment.center,
                 children: [
                   Positioned(
                     top: -40,
@@ -144,8 +146,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       ),
                     ),
                   ).animate().scale(duration: 800.ms),
-                  Center(
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 28,
+                    ),
                     child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Container(
@@ -171,6 +178,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           pendingEmail != null
                               ? 'Verify Your Email'
                               : 'Create Account',
+                          textAlign: TextAlign.center,
                           style: theme.textTheme.headlineMedium?.copyWith(
                             color: Colors.white,
                             fontWeight: FontWeight.bold,
@@ -214,8 +222,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 32),
-                    SizedBox(
-                      height: 56,
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 56),
                       child: FilledButton(
                         onPressed: () =>
                             GoRouter.maybeOf(context)?.go('/login'),
@@ -440,8 +448,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       const SizedBox(height: 32),
 
                       // Sign Up Button
-                      SizedBox(
-                        height: 56,
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 56),
                         child: FilledButton(
                           onPressed: state.isLoading ? null : _submit,
                           style: FilledButton.styleFrom(
@@ -471,8 +479,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       const SizedBox(height: 24),
 
                       // Footer
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
                             'Already have an account? ',

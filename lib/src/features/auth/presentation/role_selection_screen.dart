@@ -54,7 +54,8 @@ class RoleSelectionScreen extends ConsumerWidget {
                 padding: const EdgeInsets.all(24),
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
-                    minHeight: constraints.maxHeight - 48,
+                    minHeight: (constraints.maxHeight - 48)
+                        .clamp(0.0, double.infinity),
                   ),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -145,44 +146,48 @@ class RoleSelectionScreen extends ConsumerWidget {
     ThemeData theme,
     bool isUpdating,
   ) {
-    return AspectRatio(
-      aspectRatio: 1.2,
-      child: GlassCard(
-        onTap: isUpdating
-            ? null
-            : () => _selectRole(context, ref, AppUserRole.customer),
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: colorScheme.primaryContainer.withValues(alpha: 0.5),
-                shape: BoxShape.circle,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 220),
+      child: SizedBox(
+        width: double.infinity,
+        child: GlassCard(
+          onTap: isUpdating
+              ? null
+              : () => _selectRole(context, ref, AppUserRole.customer),
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: colorScheme.primaryContainer.withValues(alpha: 0.5),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.person_outline,
+                  size: 48,
+                  color: colorScheme.primary,
+                ),
               ),
-              child: Icon(
-                Icons.person_outline,
-                size: 48,
-                color: colorScheme.primary,
+              const SizedBox(height: 16),
+              Text(
+                'Customer',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Customer',
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
+              const SizedBox(height: 8),
+              Text(
+                'Book services and track repairs',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+                textAlign: TextAlign.center,
               ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Book services and track repairs',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -195,44 +200,48 @@ class RoleSelectionScreen extends ConsumerWidget {
     ThemeData theme,
     bool isUpdating,
   ) {
-    return AspectRatio(
-      aspectRatio: 1.2,
-      child: GlassCard(
-        onTap: isUpdating
-            ? null
-            : () => _selectRole(context, ref, AppUserRole.mechanic),
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: colorScheme.secondaryContainer.withValues(alpha: 0.5),
-                shape: BoxShape.circle,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 220),
+      child: SizedBox(
+        width: double.infinity,
+        child: GlassCard(
+          onTap: isUpdating
+              ? null
+              : () => _selectRole(context, ref, AppUserRole.mechanic),
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: colorScheme.secondaryContainer.withValues(alpha: 0.5),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.build_circle_outlined,
+                  size: 48,
+                  color: colorScheme.secondary,
+                ),
               ),
-              child: Icon(
-                Icons.build_circle_outlined,
-                size: 48,
-                color: colorScheme.secondary,
+              const SizedBox(height: 16),
+              Text(
+                'Mechanic',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Mechanic',
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
+              const SizedBox(height: 8),
+              Text(
+                'Manage jobs and track earnings',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+                textAlign: TextAlign.center,
               ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Manage jobs and track earnings',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

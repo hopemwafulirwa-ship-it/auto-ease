@@ -113,37 +113,10 @@ class AuthRepository {
         return SignUpResult.emailConfirmationRequired;
       }
 
-      // Persist corresponding record in profiles table with role metadata.
-      try {
-        await client.from('profiles').upsert({
-          'id': user.id,
-          'email': email,
-          'name': name,
-          'full_name': name,
-          'role': role.name,
-          'avatar_url': user.userMetadata?['avatar_url'],
-        });
-      } on PostgrestException catch (e) {
-        debugPrint('Error creating profile: $e');
-        if (response.session != null) {
-          try {
-            await client.auth.signOut();
-          } catch (_) {}
-        }
-        throw Exception('Failed to save user profile: ${e.message}');
-      } catch (e) {
-        debugPrint('Error creating profile: $e');
-        if (response.session != null) {
-          try {
-            await client.auth.signOut();
-          } catch (_) {}
-        }
-        if (_isNetworkError(e)) {
-          throw Exception(kNetworkErrorMessage);
-        }
-        throw Exception('Failed to save user profile');
-      }
-
+      // public.handle_new_user() (AFTER INSERT ON auth.users) atomically seeds
+      // public.profiles server-side for both immediate-session and
+      // email-confirmation sign-ups; authenticated clients intentionally have no
+      // INSERT privilege on public.profiles.
       return SignUpResult.signedIn;
     } on AuthException catch (e) {
       throw _handleAuthException(e);
@@ -190,8 +163,11 @@ class AuthRepository {
   Future<AppUser?> fetchUserProfile(String id) async {
     try {
       final client = await _requireClient();
-      final data =
-          await client.from('profiles').select().eq('id', id).maybeSingle();
+      final data = await client
+          .from('public_profiles')
+          .select('id, name, full_name, avatar_url, role')
+          .eq('id', id)
+          .maybeSingle();
       return data != null ? AppUser.fromJson(data) : null;
     } catch (e) {
       debugPrint('Error fetching user profile: $e');

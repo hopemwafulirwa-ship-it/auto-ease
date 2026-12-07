@@ -124,7 +124,7 @@ class ProfileController extends _$ProfileController {
               await ref.read(profileRepositoryProvider).updateProfile(
                     uid: user.uid,
                     name: previousProfile.name,
-                    email: previousProfile.email,
+                    email: email != null ? previousProfile.email : null,
                     phone: previousProfile.phone,
                     avatarUrl: previousProfile.avatarUrl ?? '',
                   );

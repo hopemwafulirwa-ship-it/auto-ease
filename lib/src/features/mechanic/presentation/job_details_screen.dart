@@ -107,11 +107,14 @@ class JobDetailsScreen extends ConsumerWidget {
                                 size: 20,
                               ),
                               const SizedBox(width: 8),
-                              Text(
-                                _getStatusText(job.status),
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: _getStatusColor(job.status),
-                                  fontWeight: FontWeight.bold,
+                              Flexible(
+                                child: Text(
+                                  _getStatusText(job.status),
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: _getStatusColor(job.status),
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                               ),
                             ],
@@ -145,9 +148,11 @@ class JobDetailsScreen extends ConsumerWidget {
                                     size: 20,
                                   ),
                                   const SizedBox(width: 12),
-                                  Text(
-                                    service,
-                                    style: theme.textTheme.bodyMedium,
+                                  Expanded(
+                                    child: Text(
+                                      service,
+                                      style: theme.textTheme.bodyMedium,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -199,17 +204,23 @@ class JobDetailsScreen extends ConsumerWidget {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          'Estimated Earnings',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
+                        Expanded(
+                          child: Text(
+                            'Estimated Earnings',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
-                        Text(
-                          '\$${job.estimatedEarnings.toStringAsFixed(2)}',
-                          style: theme.textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: Colors.green,
+                        const SizedBox(width: 12),
+                        Flexible(
+                          child: Text(
+                            '\$${job.estimatedEarnings.toStringAsFixed(2)}',
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.headlineSmall?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: Colors.green,
+                            ),
                           ),
                         ),
                       ],

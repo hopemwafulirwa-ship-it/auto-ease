@@ -53,8 +53,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           children: [
             // Header Section with Premium Gradient & Glassmorphism
             Container(
-              height: 320,
+              constraints: const BoxConstraints(minHeight: 320),
               width: double.infinity,
+              clipBehavior: Clip.hardEdge,
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
@@ -78,6 +79,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ],
               ),
               child: Stack(
+                alignment: Alignment.center,
                 children: [
                   Positioned(
                     top: -60,
@@ -103,8 +105,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                     ),
                   ).animate().scale(duration: 1000.ms, delay: 200.ms, curve: Curves.easeOutBack),
-                  Center(
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 32,
+                    ),
                     child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Container(
@@ -133,6 +140,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         const SizedBox(height: 24),
                         Text(
                           'AutoEase',
+                          textAlign: TextAlign.center,
                           style: theme.textTheme.headlineLarge?.copyWith(
                             color: Colors.white,
                             fontWeight: FontWeight.w900,
@@ -142,6 +150,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         const SizedBox(height: 8),
                         Text(
                           'Your vehicle, our priority',
+                          textAlign: TextAlign.center,
                           style: theme.textTheme.bodyLarge?.copyWith(
                             color: Colors.white.withValues(alpha: 0.9),
                             fontWeight: FontWeight.w500,
@@ -252,8 +261,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     const SizedBox(height: 32),
                     
                     // Login Button
-                    SizedBox(
-                      height: 56,
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 56),
                       child: FilledButton(
                         onPressed: state.isLoading ? null : _submit,
                         style: FilledButton.styleFrom(
@@ -344,8 +353,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     const SizedBox(height: 40),
                     
                     // Footer
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
                           'Don\'t have an account? ',

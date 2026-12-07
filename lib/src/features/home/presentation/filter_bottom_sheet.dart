@@ -50,7 +50,7 @@ class FilterBottomSheet extends ConsumerWidget {
 
           // Content
           SafeArea(
-            child: Padding(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -75,38 +75,49 @@ class FilterBottomSheet extends ConsumerWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: colorScheme.primaryContainer,
-                              borderRadius: BorderRadius.circular(8),
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: colorScheme.primaryContainer,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Icon(
+                                Icons.filter_list,
+                                color: colorScheme.onPrimaryContainer,
+                              ),
                             ),
-                            child: Icon(
-                              Icons.filter_list,
-                              color: colorScheme.onPrimaryContainer,
+                            const SizedBox(width: 12),
+                            Flexible(
+                              child: Text(
+                                'Filters',
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.headlineSmall?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 12),
-                          Text(
-                            'Filters',
-                            style: theme.textTheme.headlineSmall?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                      TextButton.icon(
-                        onPressed: () {
-                          ref
-                              .read(searchControllerProvider.notifier)
-                              .clearFilters();
-                        },
-                        icon: const Icon(Icons.refresh, size: 18),
-                        label: const Text('Clear All'),
-                        style: TextButton.styleFrom(
-                          foregroundColor: colorScheme.primary,
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: TextButton.icon(
+                          onPressed: () {
+                            ref
+                                .read(searchControllerProvider.notifier)
+                                .clearFilters();
+                          },
+                          icon: const Icon(Icons.refresh, size: 18),
+                          label: const Text(
+                            'Clear All',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          style: TextButton.styleFrom(
+                            foregroundColor: colorScheme.primary,
+                          ),
                         ),
                       ),
                     ],
@@ -182,12 +193,15 @@ class FilterBottomSheet extends ConsumerWidget {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              'Minimum Rating',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w600,
+                            Expanded(
+                              child: Text(
+                                'Minimum Rating',
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
+                            const SizedBox(width: 12),
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 12,
@@ -260,12 +274,15 @@ class FilterBottomSheet extends ConsumerWidget {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              'Maximum Distance',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w600,
+                            Expanded(
+                              child: Text(
+                                'Maximum Distance',
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
+                            const SizedBox(width: 12),
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 12,
@@ -340,45 +357,48 @@ class FilterBottomSheet extends ConsumerWidget {
 
                   const SizedBox(height: 12),
 
-                  SegmentedButton<SortOption>(
-                    segments: const [
-                      ButtonSegment(
-                        value: SortOption.distance,
-                        label: Text('Distance'),
-                        icon: Icon(Icons.near_me, size: 18),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: SegmentedButton<SortOption>(
+                      segments: const [
+                        ButtonSegment(
+                          value: SortOption.distance,
+                          label: Text('Distance'),
+                          icon: Icon(Icons.near_me, size: 18),
+                        ),
+                        ButtonSegment(
+                          value: SortOption.rating,
+                          label: Text('Rating'),
+                          icon: Icon(Icons.star, size: 18),
+                        ),
+                        ButtonSegment(
+                          value: SortOption.name,
+                          label: Text('Name'),
+                          icon: Icon(Icons.sort_by_alpha, size: 18),
+                        ),
+                      ],
+                      selected: {searchState.sortBy},
+                      onSelectionChanged: (Set<SortOption> selection) {
+                        ref
+                            .read(searchControllerProvider.notifier)
+                            .setSortBy(selection.first);
+                      },
+                      style: ButtonStyle(
+                        backgroundColor:
+                            WidgetStateProperty.resolveWith((states) {
+                          if (states.contains(WidgetState.selected)) {
+                            return colorScheme.primaryContainer;
+                          }
+                          return colorScheme.surfaceContainerHighest;
+                        }),
+                        foregroundColor:
+                            WidgetStateProperty.resolveWith((states) {
+                          if (states.contains(WidgetState.selected)) {
+                            return colorScheme.onPrimaryContainer;
+                          }
+                          return colorScheme.onSurface;
+                        }),
                       ),
-                      ButtonSegment(
-                        value: SortOption.rating,
-                        label: Text('Rating'),
-                        icon: Icon(Icons.star, size: 18),
-                      ),
-                      ButtonSegment(
-                        value: SortOption.name,
-                        label: Text('Name'),
-                        icon: Icon(Icons.sort_by_alpha, size: 18),
-                      ),
-                    ],
-                    selected: {searchState.sortBy},
-                    onSelectionChanged: (Set<SortOption> selection) {
-                      ref
-                          .read(searchControllerProvider.notifier)
-                          .setSortBy(selection.first);
-                    },
-                    style: ButtonStyle(
-                      backgroundColor:
-                          WidgetStateProperty.resolveWith((states) {
-                        if (states.contains(WidgetState.selected)) {
-                          return colorScheme.primaryContainer;
-                        }
-                        return colorScheme.surfaceContainerHighest;
-                      }),
-                      foregroundColor:
-                          WidgetStateProperty.resolveWith((states) {
-                        if (states.contains(WidgetState.selected)) {
-                          return colorScheme.onPrimaryContainer;
-                        }
-                        return colorScheme.onSurface;
-                      }),
                     ),
                   ).fadeInSlideUp(delay: const Duration(milliseconds: 700)),
 

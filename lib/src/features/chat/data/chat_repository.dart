@@ -15,11 +15,33 @@ class ChatRepository {
   ChatRepository(this._supabase, this._currentUserId);
 
   Future<ChatRoom?> fetchChatRoom(String id) async {
-    final data = await _supabase
+    final roomData = await _supabase
         .from('chat_rooms')
-        .select('*, participant1:profiles!participant1_id(*), participant2:profiles!participant2_id(*)')
+        .select()
         .eq('id', id)
         .single();
+
+    final isParticipant1 = roomData['participant1_id'] == _currentUserId;
+    final otherParticipantId = isParticipant1
+        ? roomData['participant2_id'] as String?
+        : roomData['participant1_id'] as String?;
+
+    Map<String, dynamic>? otherParticipant;
+    if (otherParticipantId != null && otherParticipantId.isNotEmpty) {
+      otherParticipant = await _supabase
+          .from('public_profiles')
+          .select('id, name, full_name, avatar_url, role')
+          .eq('id', otherParticipantId)
+          .maybeSingle();
+    }
+
+    final data = <String, dynamic>{
+      ...roomData,
+      if (isParticipant1)
+        'participant2': otherParticipant
+      else
+        'participant1': otherParticipant,
+    };
     
     final lastMessageData = await _supabase
         .from('messages')

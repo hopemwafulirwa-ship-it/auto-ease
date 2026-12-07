@@ -56,6 +56,7 @@ class ServiceCenterCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
+                      const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 8, vertical: 4),
@@ -92,24 +93,31 @@ class ServiceCenterCard extends StatelessWidget {
                     children: [
                       const Icon(Icons.star, size: 16, color: Colors.amber),
                       const SizedBox(width: 4),
-                      Text(
-                        '${center.rating} (${center.reviewCount})',
-                        style: const TextStyle(fontWeight: FontWeight.w500),
+                      Expanded(
+                        child: Text(
+                          '${center.rating} (${center.reviewCount})',
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w500),
+                        ),
                       ),
-                      const Spacer(),
+                      const SizedBox(width: 8),
                       const Icon(Icons.location_on,
                           size: 16, color: Colors.blue),
                       const SizedBox(width: 4),
-                      Text(
-                        '${center.distance} km',
-                        style: const TextStyle(
-                            color: Colors.blue, fontWeight: FontWeight.w500),
+                      Flexible(
+                        child: Text(
+                          '${center.distance} km',
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              color: Colors.blue, fontWeight: FontWeight.w500),
+                        ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
+                    runSpacing: 6,
                     children: center.services.take(3).map((service) {
                       return Chip(
                         label:

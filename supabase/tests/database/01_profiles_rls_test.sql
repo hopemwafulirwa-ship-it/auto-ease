@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(20);
+SELECT plan(39);
 
 -- 1-3: Table, columns, and RLS enablement
 SELECT has_table('public', 'profiles', 'public.profiles table exists');
@@ -34,24 +34,76 @@ SELECT ok(
   'RLS is enabled on public.profiles'
 );
 
--- 4: Canonical RLS policies exist
+SELECT has_index(
+  'public',
+  'profiles',
+  'idx_profiles_role',
+  'idx_profiles_role index exists on public.profiles(role)'
+);
+
+-- 4: Canonical RLS policies, declarative CHECK constraints, and public_profiles view
 SELECT ok(
   EXISTS (
     SELECT 1 FROM pg_policies
     WHERE schemaname = 'public' AND tablename = 'profiles'
-      AND policyname = 'profiles_select_authenticated' AND cmd = 'SELECT'
-  )
-  AND EXISTS (
-    SELECT 1 FROM pg_policies
-    WHERE schemaname = 'public' AND tablename = 'profiles'
-      AND policyname = 'profiles_insert_own' AND cmd = 'INSERT'
+      AND policyname = 'profiles_select_own' AND cmd = 'SELECT'
   )
   AND EXISTS (
     SELECT 1 FROM pg_policies
     WHERE schemaname = 'public' AND tablename = 'profiles'
       AND policyname = 'profiles_update_own' AND cmd = 'UPDATE'
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public' AND tablename = 'profiles'
+      AND policyname IN ('profiles_select_authenticated', 'profiles_insert_own')
   ),
-  'Canonical RLS policies exist on public.profiles'
+  'Canonical own-row RLS policies exist on public.profiles without legacy/insert policies'
+);
+
+SELECT ok(
+  (
+    SELECT count(*) = 5
+    FROM pg_catalog.pg_constraint
+    WHERE conrelid = 'public.profiles'::regclass
+      AND conname IN (
+        'profiles_name_length_check',
+        'profiles_full_name_length_check',
+        'profiles_email_length_check',
+        'profiles_phone_length_check',
+        'profiles_avatar_url_check'
+      )
+  ),
+  'Declarative CHECK constraints exist on public.profiles'
+);
+
+SELECT has_view('public', 'public_profiles', 'public.public_profiles view exists');
+
+SELECT columns_are(
+  'public',
+  'public_profiles',
+  ARRAY[
+    'id',
+    'name',
+    'full_name',
+    'avatar_url',
+    'role'
+  ],
+  'public.public_profiles exposes only non-PII discovery/chat columns'
+);
+
+SELECT ok(
+  NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_publication
+    WHERE pubname = 'supabase_realtime'
+  )
+  OR EXISTS (
+    SELECT 1 FROM pg_catalog.pg_publication_tables
+    WHERE pubname = 'supabase_realtime'
+      AND schemaname = 'public'
+      AND tablename = 'profiles'
+  ),
+  'public.profiles is registered in supabase_realtime publication when present'
 );
 
 -- 5-8: Triggers and SECURITY DEFINER functions
@@ -67,6 +119,20 @@ SELECT has_trigger(
   'profiles',
   'on_profile_updated_sync_auth',
   'on_profile_updated_sync_auth trigger exists on public.profiles'
+);
+
+SELECT has_trigger(
+  'public',
+  'profiles',
+  'on_profile_before_write_enforce_invariants',
+  'on_profile_before_write_enforce_invariants trigger exists on public.profiles'
+);
+
+SELECT has_trigger(
+  'auth',
+  'users',
+  'on_auth_user_email_updated',
+  'on_auth_user_email_updated trigger exists on auth.users'
 );
 
 SELECT ok(
@@ -87,6 +153,16 @@ SELECT ok(
     WHERE n.nspname = 'public' AND p.proname = 'sync_profile_to_auth_user'
   ),
   'public.sync_profile_to_auth_user() is SECURITY DEFINER'
+);
+
+SELECT ok(
+  (
+    SELECT p.prosecdef
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public' AND p.proname = 'sync_auth_email_to_profile'
+  ),
+  'public.sync_auth_email_to_profile() is SECURITY DEFINER'
 );
 
 -- Seed two auth.users rows to exercise handle_new_user()
@@ -189,6 +265,35 @@ SELECT is(
   'sync_profile_to_auth_user() syncs full_name and name back to auth.users'
 );
 
+-- Verify verified auth.users.email change syncs to public.profiles.email and non-object JSONB metadata is safe
+UPDATE auth.users
+SET email = 'alice.verified@test.com'
+WHERE id = '11111111-1111-1111-1111-111111111111';
+
+SELECT is(
+  (SELECT email FROM public.profiles WHERE id = '11111111-1111-1111-1111-111111111111'),
+  'alice.verified@test.com',
+  'sync_auth_email_to_profile() syncs verified auth.users.email update to public.profiles'
+);
+
+UPDATE auth.users
+SET raw_user_meta_data = 'null'::jsonb
+WHERE id = '22222222-2222-2222-2222-222222222222';
+
+UPDATE public.profiles
+SET role = 'mechanic'
+WHERE id = '22222222-2222-2222-2222-222222222222';
+
+SELECT is(
+  (
+    SELECT pg_catalog.jsonb_typeof(raw_user_meta_data) || '|' || COALESCE(raw_user_meta_data->>'role', '')
+    FROM auth.users
+    WHERE id = '22222222-2222-2222-2222-222222222222'
+  ),
+  'object|mechanic',
+  'sync_profile_to_auth_user() guards against non-object raw_user_meta_data JSONB'
+);
+
 -- 16-19: Enforce RLS policies as authenticated User A
 SET LOCAL ROLE authenticated;
 SET LOCAL "request.jwt.claims" = '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
@@ -202,8 +307,21 @@ SELECT is(
       '22222222-2222-2222-2222-222222222222'
     )
   ),
+  1,
+  'profiles_select_own isolates public.profiles PII to own row only'
+);
+
+SELECT is(
+  (
+    SELECT count(*)::int
+    FROM public.public_profiles
+    WHERE id IN (
+      '11111111-1111-1111-1111-111111111111',
+      '22222222-2222-2222-2222-222222222222'
+    )
+  ),
   2,
-  'profiles_select_authenticated allows authenticated user to read profiles for discovery/chat'
+  'public.public_profiles allows authenticated discovery/chat reads across users without PII'
 );
 
 WITH upd AS (
@@ -237,7 +355,71 @@ SELECT throws_ok(
   'profiles_insert_own rejects cross-user insert with SQLSTATE 42501'
 );
 
--- 20: Enforce RLS denial for anon role
+-- 21-25: Column-level UPDATE privileges, invariant trigger, and DO NOTHING upsert
+SELECT throws_ok(
+  $$UPDATE public.profiles SET email = 'spoof@evil.com' WHERE id = '11111111-1111-1111-1111-111111111111'$$,
+  '42501',
+  NULL,
+  'authenticated user cannot update locked email column (SQLSTATE 42501)'
+);
+
+SELECT throws_ok(
+  $$UPDATE public.profiles SET created_at = '2020-01-01T00:00:00Z'::timestamptz WHERE id = '11111111-1111-1111-1111-111111111111'$$,
+  '42501',
+  NULL,
+  'authenticated user cannot update immutable created_at column (SQLSTATE 42501)'
+);
+
+SELECT throws_ok(
+  $$UPDATE public.profiles SET avatar_url = 'javascript:alert(1)' WHERE id = '11111111-1111-1111-1111-111111111111'$$,
+  '22023',
+  NULL,
+  'enforce_profile_invariants rejects non-HTTP(S) avatar_url with SQLSTATE 22023'
+);
+
+SELECT throws_ok(
+  $$UPDATE public.profiles SET avatar_url = 'https://' WHERE id = '11111111-1111-1111-1111-111111111111'$$,
+  '22023',
+  NULL,
+  'enforce_profile_invariants rejects hostless HTTP(S) avatar_url with SQLSTATE 22023'
+);
+
+UPDATE public.profiles
+SET name = repeat('a', 200)
+WHERE id = '11111111-1111-1111-1111-111111111111';
+
+SELECT is(
+  (
+    SELECT char_length(p.name)::int || '|' || char_length(u.raw_user_meta_data->>'name')::int
+    FROM public.profiles p
+    JOIN auth.users u ON u.id = p.id
+    WHERE p.id = '11111111-1111-1111-1111-111111111111'
+  ),
+  '120|120',
+  'enforce_profile_invariants truncates name to 120 chars and syncs bounded value to auth.users'
+);
+
+UPDATE public.profiles
+SET name = E' \t\n '
+WHERE id = '11111111-1111-1111-1111-111111111111';
+
+SELECT ok(
+  (
+    SELECT name IS NULL AND full_name IS NULL
+    FROM public.profiles
+    WHERE id = '11111111-1111-1111-1111-111111111111'
+  ),
+  'enforce_profile_invariants strips ASCII whitespace and mirrors name/full_name to NULL'
+);
+
+SELECT throws_ok(
+  $$INSERT INTO public.profiles (id, email) VALUES ('11111111-1111-1111-1111-111111111111', 'self@test.com')$$,
+  '42501',
+  NULL,
+  'authenticated user cannot directly INSERT into public.profiles (server-owned creation)'
+);
+
+-- Enforce RLS denial for anon role
 RESET ROLE;
 SET LOCAL ROLE anon;
 RESET "request.jwt.claims";
@@ -247,6 +429,13 @@ SELECT throws_ok(
   '42501',
   NULL,
   'anon role is denied SELECT access to public.profiles with SQLSTATE 42501'
+);
+
+SELECT throws_ok(
+  $$SELECT id FROM public.public_profiles$$,
+  '42501',
+  NULL,
+  'anon role is denied SELECT access to public.public_profiles with SQLSTATE 42501'
 );
 
 SELECT * FROM finish();

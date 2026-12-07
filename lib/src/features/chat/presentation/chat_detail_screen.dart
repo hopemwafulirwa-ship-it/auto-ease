@@ -143,26 +143,33 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
             backgroundImage: NetworkImage(chatRoom.participantAvatarUrl),
           ),
           const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                chatRoom.participantName,
-                style: theme.textTheme.titleMedium,
-              ),
-              if (chatRoom.isOnline)
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
                 Text(
-                  'Online',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: Colors.green,
-                    fontSize: 12,
-                  ),
+                  chatRoom.participantName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium,
                 ),
-            ],
+                if (chatRoom.isOnline)
+                  Text(
+                    'Online',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: Colors.green,
+                      fontSize: 12,
+                    ),
+                  ),
+              ],
+            ),
           ),
         ],
       ),
-      backgroundColor: colorScheme.surface.withOpacity(0.8),
+      backgroundColor: colorScheme.surface.withValues(alpha: 0.8),
       elevation: 0,
     );
   }

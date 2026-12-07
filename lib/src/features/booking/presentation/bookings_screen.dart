@@ -44,11 +44,12 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen>
         backgroundColor: Colors.transparent,
         elevation: 0,
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(48),
+          preferredSize: const Size.fromHeight(64),
           child: Container(
             margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerHighest.withOpacity(0.5),
+              color:
+                  colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
               borderRadius: BorderRadius.circular(25),
             ),
             child: TabBar(
@@ -75,7 +76,12 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen>
                     children: [
                       Icon(Icons.schedule_rounded, size: 20),
                       SizedBox(width: 8),
-                      Text('Upcoming'),
+                      Flexible(
+                        child: Text(
+                          'Upcoming',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -85,7 +91,12 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen>
                     children: [
                       Icon(Icons.history_rounded, size: 20),
                       SizedBox(width: 8),
-                      Text('Past'),
+                      Flexible(
+                        child: Text(
+                          'Past',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -123,57 +134,63 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen>
       {required bool isUpcoming}) {
     if (bookings.isEmpty) {
       return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: Theme.of(context)
-                    .colorScheme
-                    .primaryContainer
-                    .withValues(alpha: 0.2),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                isUpcoming
-                    ? Icons.event_available_rounded
-                    : Icons.history_rounded,
-                size: 64,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-            ).scaleBounce(delay: const Duration(milliseconds: 200)),
-            const SizedBox(height: 24),
-            Text(
-              isUpcoming ? 'No upcoming bookings' : 'No past bookings',
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-            ).fadeInSlideUp(delay: const Duration(milliseconds: 300)),
-            const SizedBox(height: 8),
-            Text(
-              isUpcoming
-                  ? 'Book a service to get started'
-                  : 'Your booking history will appear here',
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-            ).fadeInSlideUp(delay: const Duration(milliseconds: 400)),
-            if (isUpcoming) ...[
-              const SizedBox(height: 32),
-              FilledButton.icon(
-                onPressed: () => context.go('/home'),
-                icon: const Icon(Icons.add_circle_outline),
-                label: const Text('Book Now'),
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 32,
-                    vertical: 16,
-                  ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primaryContainer
+                      .withValues(alpha: 0.2),
+                  shape: BoxShape.circle,
                 ),
-              ).fadeInSlideUp(delay: const Duration(milliseconds: 500)),
+                child: Icon(
+                  isUpcoming
+                      ? Icons.event_available_rounded
+                      : Icons.history_rounded,
+                  size: 64,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+              ).scaleBounce(delay: const Duration(milliseconds: 200)),
+              const SizedBox(height: 24),
+              Text(
+                isUpcoming ? 'No upcoming bookings' : 'No past bookings',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+              ).fadeInSlideUp(delay: const Duration(milliseconds: 300)),
+              const SizedBox(height: 8),
+              Text(
+                isUpcoming
+                    ? 'Book a service to get started'
+                    : 'Your booking history will appear here',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+              ).fadeInSlideUp(delay: const Duration(milliseconds: 400)),
+              if (isUpcoming) ...[
+                const SizedBox(height: 32),
+                FilledButton.icon(
+                  onPressed: () => context.go('/home'),
+                  icon: const Icon(Icons.add_circle_outline),
+                  label: const Text('Book Now'),
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 32,
+                      vertical: 16,
+                    ),
+                  ),
+                ).fadeInSlideUp(delay: const Duration(milliseconds: 500)),
+              ],
             ],
-          ],
+          ),
         ),
       );
     }
@@ -234,48 +251,55 @@ class BookingCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: statusConfig.color.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: statusConfig.color.withValues(alpha: 0.2),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: statusConfig.color.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: statusConfig.color.withValues(alpha: 0.2),
+                      ),
                     ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        statusConfig.icon,
-                        size: 14,
-                        color: statusConfig.color,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        booking.status.name.toUpperCase(),
-                        style: TextStyle(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          statusConfig.icon,
+                          size: 14,
                           color: statusConfig.color,
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.5,
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            booking.status.name.toUpperCase(),
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: statusConfig.color,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 16),
-            Row(
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
               children: [
                 _buildInfoChip(
                   context,
                   Icons.calendar_today_rounded,
                   dateFormat.format(booking.dateTime),
                 ),
-                const SizedBox(width: 12),
                 _buildInfoChip(
                   context,
                   Icons.access_time_rounded,
@@ -322,13 +346,17 @@ class BookingCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Total Amount',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
+                Expanded(
+                  child: Text(
+                    'Total Amount',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
+                const SizedBox(width: 8),
                 Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
                       '\$${booking.totalPrice.toStringAsFixed(2)}',
@@ -367,11 +395,14 @@ class BookingCard extends StatelessWidget {
           color: colorScheme.onSurfaceVariant,
         ),
         const SizedBox(width: 6),
-        Text(
-          label,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: colorScheme.onSurfaceVariant,
-            fontWeight: FontWeight.w500,
+        Flexible(
+          child: Text(
+            label,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ),
       ],

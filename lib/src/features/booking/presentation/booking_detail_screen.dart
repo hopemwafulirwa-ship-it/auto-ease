@@ -68,12 +68,15 @@ class BookingDetailScreen extends ConsumerWidget {
                         size: 20,
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        booking.status.name.toUpperCase(),
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 1.2,
+                      Flexible(
+                        child: Text(
+                          booking.status.name.toUpperCase(),
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 1.2,
+                          ),
                         ),
                       ),
                     ],
@@ -112,10 +115,12 @@ class BookingDetailScreen extends ConsumerWidget {
                           color: colorScheme.onSurfaceVariant,
                         ),
                         const SizedBox(width: 4),
-                        Text(
-                          'Professional Auto Service',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
+                        Expanded(
+                          child: Text(
+                            'Professional Auto Service',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
                           ),
                         ),
                       ],
@@ -202,32 +207,38 @@ class BookingDetailScreen extends ConsumerWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Total Price',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: colorScheme.onPrimaryContainer,
-                            fontWeight: FontWeight.w500,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Total Price',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: colorScheme.onPrimaryContainer,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colorScheme.primary,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        '\$${booking.totalPrice.toStringAsFixed(2)}',
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          color: colorScheme.onPrimary,
-                          fontWeight: FontWeight.bold,
+                    const SizedBox(width: 12),
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colorScheme.primary,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          '\$${booking.totalPrice.toStringAsFixed(2)}',
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            color: colorScheme.onPrimary,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                     ),
@@ -276,10 +287,12 @@ class BookingDetailScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              Text(
-                title,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
+              Expanded(
+                child: Text(
+                  title,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
@@ -306,9 +319,11 @@ class BookingDetailScreen extends ConsumerWidget {
           color: theme.colorScheme.onSurfaceVariant,
         ),
         const SizedBox(width: 12),
-        Text(
-          label,
-          style: theme.textTheme.bodyLarge,
+        Expanded(
+          child: Text(
+            label,
+            style: theme.textTheme.bodyLarge,
+          ),
         ),
       ],
     );
@@ -370,7 +385,12 @@ class BookingDetailScreen extends ConsumerWidget {
               children: [
                 Icon(Icons.cancel_outlined),
                 SizedBox(width: 8),
-                Text('Cancel Booking'),
+                Flexible(
+                  child: Text(
+                    'Cancel Booking',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               ],
             ),
           ).staggeredListItem(5),
@@ -396,7 +416,12 @@ class BookingDetailScreen extends ConsumerWidget {
               children: [
                 Icon(Icons.edit_calendar_outlined),
                 SizedBox(width: 8),
-                Text('Reschedule'),
+                Flexible(
+                  child: Text(
+                    'Reschedule',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               ],
             ),
           ).staggeredListItem(6),
@@ -415,7 +440,12 @@ class BookingDetailScreen extends ConsumerWidget {
           children: [
             Icon(Icons.replay),
             SizedBox(width: 8),
-            Text('Book Again'),
+            Flexible(
+              child: Text(
+                'Book Again',
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ],
         ),
       ).staggeredListItem(5);
@@ -444,7 +474,7 @@ class BookingDetailScreen extends ConsumerWidget {
               color: theme.colorScheme.error,
             ),
             const SizedBox(width: 12),
-            const Text('Cancel Booking'),
+            const Expanded(child: Text('Cancel Booking')),
           ],
         ),
         content: const Text(
@@ -469,7 +499,7 @@ class BookingDetailScreen extends ConsumerWidget {
                     children: [
                       Icon(Icons.check_circle, color: Colors.white),
                       SizedBox(width: 12),
-                      Text('Booking cancelled successfully'),
+                      Expanded(child: Text('Booking cancelled successfully')),
                     ],
                   ),
                   backgroundColor: theme.colorScheme.error,

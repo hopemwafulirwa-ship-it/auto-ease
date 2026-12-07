@@ -49,6 +49,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
             const SizedBox(height: 24),
             Text(
               'Service Completed!',
+              textAlign: TextAlign.center,
               style: theme.textTheme.headlineSmall?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
@@ -62,24 +63,28 @@ class _ReviewScreenState extends State<ReviewScreen> {
               ),
             ),
             const SizedBox(height: 48),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(5, (index) {
-                return IconButton(
-                  onPressed: () {
-                    setState(() {
-                      _rating = index + 1;
-                    });
-                  },
-                  icon: Icon(
-                    index < _rating
-                        ? Icons.star_rounded
-                        : Icons.star_outline_rounded,
-                    size: 48,
-                    color: index < _rating ? Colors.amber : colorScheme.outline,
-                  ),
-                );
-              }),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(5, (index) {
+                  return IconButton(
+                    onPressed: () {
+                      setState(() {
+                        _rating = index + 1;
+                      });
+                    },
+                    icon: Icon(
+                      index < _rating
+                          ? Icons.star_rounded
+                          : Icons.star_outline_rounded,
+                      size: 48,
+                      color:
+                          index < _rating ? Colors.amber : colorScheme.outline,
+                    ),
+                  );
+                }),
+              ),
             ),
             const SizedBox(height: 48),
             TextField(

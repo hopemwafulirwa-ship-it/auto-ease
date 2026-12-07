@@ -31,26 +31,29 @@ class EarningsScreen extends StatelessWidget {
             padding: const EdgeInsets.all(24),
             children: [
               // Earnings Summary Cards
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildEarningsCard(
-                      context,
-                      label: 'Today',
-                      amount: todayEarnings,
-                      icon: Icons.today,
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: _buildEarningsCard(
+                        context,
+                        label: 'Today',
+                        amount: todayEarnings,
+                        icon: Icons.today,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _buildEarningsCard(
-                      context,
-                      label: 'This Week',
-                      amount: weekEarnings,
-                      icon: Icons.date_range,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _buildEarningsCard(
+                        context,
+                        label: 'This Week',
+                        amount: weekEarnings,
+                        icon: Icons.date_range,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               const SizedBox(height: 12),
               _buildEarningsCard(
@@ -63,26 +66,29 @@ class EarningsScreen extends StatelessWidget {
               const SizedBox(height: 32),
 
               // Stats Row
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildStatCard(
-                      context,
-                      label: 'Jobs Completed',
-                      value: '24',
-                      icon: Icons.assignment_turned_in,
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: _buildStatCard(
+                        context,
+                        label: 'Jobs Completed',
+                        value: '24',
+                        icon: Icons.assignment_turned_in,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _buildStatCard(
-                      context,
-                      label: 'Avg. Per Job',
-                      value: '\$${(monthEarnings / 24).toStringAsFixed(0)}',
-                      icon: Icons.trending_up,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _buildStatCard(
+                        context,
+                        label: 'Avg. Per Job',
+                        value: '\$${(monthEarnings / 24).toStringAsFixed(0)}',
+                        icon: Icons.trending_up,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               const SizedBox(height: 32),
 
@@ -90,13 +96,16 @@ class EarningsScreen extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Recent Transactions',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.primary,
+                  Expanded(
+                    child: Text(
+                      'Recent Transactions',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: colorScheme.primary,
+                      ),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   TextButton(
                     onPressed: () {},
                     child: const Text('View All'),
@@ -138,24 +147,27 @@ class EarningsScreen extends StatelessWidget {
                   child: Icon(icon, color: Colors.green, size: 32),
                 ),
                 const SizedBox(width: 16),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      label,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '\$${amount.toStringAsFixed(2)}',
-                      style: theme.textTheme.headlineMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.green,
+                      const SizedBox(height: 4),
+                      Text(
+                        '\$${amount.toStringAsFixed(2)}',
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.headlineMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: Colors.green,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ],
             )
@@ -259,11 +271,15 @@ class EarningsScreen extends StatelessWidget {
               ],
             ),
           ),
-          Text(
-            '${isPositive ? '+' : ''}\$${txn.amount.abs().toStringAsFixed(2)}',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: isPositive ? Colors.green : Colors.red,
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              '${isPositive ? '+' : ''}\$${txn.amount.abs().toStringAsFixed(2)}',
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: isPositive ? Colors.green : Colors.red,
+              ),
             ),
           ),
         ],

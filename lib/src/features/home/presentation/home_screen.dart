@@ -57,38 +57,42 @@ class HomeScreen extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(width: 16),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Good Morning,',
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Good Morning,',
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
                         ),
-                      ),
-                      Text(
-                        profileValue.when(
-                          data: (p) => p.name.isNotEmpty
-                              ? p.name
-                              : (p.email.split('@').first),
-                          loading: () => '...',
-                          error: (_, __) => 'User',
+                        Text(
+                          profileValue.when(
+                            data: (p) => p.name.isNotEmpty
+                                ? p.name
+                                : (p.email.split('@').first),
+                            loading: () => '...',
+                            error: (_, __) => 'User',
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: 12),
                   IconButton(
                     onPressed: () {
                       ref.read(authRepositoryProvider).signOut();
                     },
                     icon: const Icon(Icons.logout),
                     style: IconButton.styleFrom(
-                      backgroundColor:
-                          colorScheme.surfaceContainerHighest.withOpacity(0.3),
+                      backgroundColor: colorScheme.surfaceContainerHighest
+                          .withValues(alpha: 0.3),
                     ),
                   ),
                 ],
@@ -126,7 +130,7 @@ class HomeScreen extends ConsumerWidget {
                         borderRadius: BorderRadius.circular(24),
                         boxShadow: [
                           BoxShadow(
-                            color: colorScheme.primary.withOpacity(0.3),
+                            color: colorScheme.primary.withValues(alpha: 0.3),
                             blurRadius: 20,
                             offset: const Offset(0, 10),
                           ),
@@ -138,25 +142,29 @@ class HomeScreen extends ConsumerWidget {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 6,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withOpacity(0.2),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  'Confirmed',
-                                  style: theme.textTheme.labelMedium?.copyWith(
-                                    color: Colors.white,
+                              Flexible(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.2),
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: Text(
+                                    'Confirmed',
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.labelMedium?.copyWith(
+                                      color: Colors.white,
+                                    ),
                                   ),
                                 ),
                               ),
+                              const SizedBox(width: 8),
                               Icon(
                                 Icons.calendar_today,
-                                color: Colors.white.withOpacity(0.8),
+                                color: Colors.white.withValues(alpha: 0.8),
                                 size: 20,
                               ),
                             ],
@@ -173,7 +181,7 @@ class HomeScreen extends ConsumerWidget {
                           Text(
                             'Today, 2:00 PM',
                             style: theme.textTheme.bodyLarge?.copyWith(
-                              color: Colors.white.withOpacity(0.9),
+                              color: Colors.white.withValues(alpha: 0.9),
                             ),
                           ),
                           const SizedBox(height: 20),
@@ -181,14 +189,16 @@ class HomeScreen extends ConsumerWidget {
                             children: [
                               Icon(
                                 Icons.location_on_outlined,
-                                color: Colors.white.withOpacity(0.8),
+                                color: Colors.white.withValues(alpha: 0.8),
                                 size: 16,
                               ),
                               const SizedBox(width: 4),
-                              Text(
-                                'AutoFix Center, Downtown',
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: Colors.white.withOpacity(0.8),
+                              Expanded(
+                                child: Text(
+                                  'AutoFix Center, Downtown',
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: Colors.white.withValues(alpha: 0.8),
+                                  ),
                                 ),
                               ),
                             ],
@@ -216,31 +226,41 @@ class HomeScreen extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      _buildQuickActionCard(
-                        context,
-                        icon: Icons.add_circle_outline,
-                        label: 'Book Service',
-                        color: colorScheme.secondary,
-                        onTap: () => context.push('/service-finder'),
-                      ),
-                      _buildQuickActionCard(
-                        context,
-                        icon: Icons.history,
-                        label: 'History',
-                        color: colorScheme.tertiary,
-                        onTap: () {},
-                      ),
-                      _buildQuickActionCard(
-                        context,
-                        icon: Icons.car_crash_outlined,
-                        label: 'Emergency',
-                        color: colorScheme.error,
-                        onTap: () {},
-                      ),
-                    ],
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: _buildQuickActionCard(
+                            context,
+                            icon: Icons.add_circle_outline,
+                            label: 'Book Service',
+                            color: colorScheme.secondary,
+                            onTap: () => context.push('/service-finder'),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _buildQuickActionCard(
+                            context,
+                            icon: Icons.history,
+                            label: 'History',
+                            color: colorScheme.tertiary,
+                            onTap: () {},
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _buildQuickActionCard(
+                            context,
+                            icon: Icons.car_crash_outlined,
+                            label: 'Emergency',
+                            color: colorScheme.error,
+                            onTap: () {},
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -261,26 +281,28 @@ class HomeScreen extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  SizedBox(
-                    height: 212,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      clipBehavior: Clip.none,
-                      children: [
-                        _buildPromoCard(
-                          context,
-                          title: '20% Off Brake Service',
-                          subtitle: 'Valid until Dec 31',
-                          color: const Color(0xFF1E88E5),
-                        ),
-                        const SizedBox(width: 16),
-                        _buildPromoCard(
-                          context,
-                          title: 'Free AC Checkup',
-                          subtitle: 'With any oil change',
-                          color: const Color(0xFF43A047),
-                        ),
-                      ],
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    clipBehavior: Clip.none,
+                    child: IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _buildPromoCard(
+                            context,
+                            title: '20% Off Brake Service',
+                            subtitle: 'Valid until Dec 31',
+                            color: const Color(0xFF1E88E5),
+                          ),
+                          const SizedBox(width: 16),
+                          _buildPromoCard(
+                            context,
+                            title: 'Free AC Checkup',
+                            subtitle: 'With any oil change',
+                            color: const Color(0xFF43A047),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -305,16 +327,17 @@ class HomeScreen extends ConsumerWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(20),
       child: Container(
-        width: 100,
-        padding: const EdgeInsets.symmetric(vertical: 20),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 20),
         decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.3),
+          color:
+              theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: theme.colorScheme.outline.withValues(alpha: 0.1),
           ),
         ),
         child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
               padding: const EdgeInsets.all(12),
@@ -327,6 +350,9 @@ class HomeScreen extends ConsumerWidget {
             const SizedBox(height: 12),
             Text(
               label,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
               style: theme.textTheme.labelLarge?.copyWith(
                 fontWeight: FontWeight.w600,
               ),
@@ -345,6 +371,7 @@ class HomeScreen extends ConsumerWidget {
   }) {
     return Container(
       width: 280,
+      constraints: const BoxConstraints(minHeight: 180),
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: color,
@@ -364,7 +391,7 @@ class HomeScreen extends ConsumerWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.2),
+              color: Colors.white.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
@@ -388,7 +415,7 @@ class HomeScreen extends ConsumerWidget {
           Text(
             subtitle,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Colors.white.withOpacity(0.9),
+                  color: Colors.white.withValues(alpha: 0.9),
                 ),
           ),
         ],

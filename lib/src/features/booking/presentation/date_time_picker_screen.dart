@@ -43,15 +43,18 @@ class DateTimePickerScreen extends ConsumerWidget {
                         color: colorScheme.outline.withValues(alpha: 0.1),
                       ),
                     ),
-                    child: CalendarDatePicker(
-                      initialDate: DateTime.now(),
-                      firstDate: DateTime.now(),
-                      lastDate: DateTime.now().add(const Duration(days: 30)),
-                      onDateChanged: (date) {
-                        ref
-                            .read(bookingControllerProvider.notifier)
-                            .setDate(date);
-                      },
+                    child: MediaQuery.withClampedTextScaling(
+                      maxScaleFactor: 1.2,
+                      child: CalendarDatePicker(
+                        initialDate: DateTime.now(),
+                        firstDate: DateTime.now(),
+                        lastDate: DateTime.now().add(const Duration(days: 30)),
+                        onDateChanged: (date) {
+                          ref
+                              .read(bookingControllerProvider.notifier)
+                              .setDate(date);
+                        },
+                      ),
                     ),
                   ),
                   const SizedBox(height: 32),
@@ -125,7 +128,12 @@ class DateTimePickerScreen extends ConsumerWidget {
               child: const Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text('Continue to Confirmation'),
+                  Flexible(
+                    child: Text(
+                      'Continue to Confirmation',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                   SizedBox(width: 8),
                   Icon(Icons.arrow_forward_rounded, size: 20),
                 ],

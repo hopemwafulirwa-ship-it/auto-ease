@@ -6,29 +6,6 @@ import 'package:auto_ease/src/features/auth/data/auth_repository.dart';
 import 'package:auto_ease/src/features/auth/domain/app_user.dart';
 import 'package:auto_ease/src/features/profile/domain/user_profile.dart';
 
-class _FakePostgrestFilterBuilder extends Fake
-    implements PostgrestFilterBuilder<dynamic> {
-  final Object? errorToThrow;
-  _FakePostgrestFilterBuilder({this.errorToThrow});
-
-  @override
-  Future<S> then<S>(
-    FutureOr<S> Function(dynamic value) onValue, {
-    Function? onError,
-  }) async {
-    if (errorToThrow != null) {
-      if (onError != null) {
-        if (onError is Function(Object, StackTrace)) {
-          return await onError(errorToThrow!, StackTrace.current);
-        }
-        return await onError(errorToThrow!);
-      }
-      throw errorToThrow!;
-    }
-    return await onValue(null);
-  }
-}
-
 class _FakePostgrestMaybeSingleTransformBuilder extends Fake
     implements PostgrestTransformBuilder<Map<String, dynamic>?> {
   final Map<String, dynamic>? rowToReturn;
@@ -88,14 +65,9 @@ class _FakePostgrestSelectFilterBuilder extends Fake
 
 // ignore: must_be_immutable
 class _FakeSupabaseQueryBuilder extends Fake implements SupabaseQueryBuilder {
-  final bool Function() hasActiveSession;
-  Map<String, dynamic>? lastUpsertedValues;
-  Object? upsertError;
   Object? selectError;
   final Map<String, Map<String, dynamic>> seededRows = {};
   _FakePostgrestSelectFilterBuilder? lastSelectBuilder;
-
-  _FakeSupabaseQueryBuilder({required this.hasActiveSession});
 
   @override
   PostgrestFilterBuilder<List<Map<String, dynamic>>> select([
@@ -107,28 +79,6 @@ class _FakeSupabaseQueryBuilder extends Fake implements SupabaseQueryBuilder {
     );
     return lastSelectBuilder!;
   }
-
-  @override
-  PostgrestFilterBuilder<dynamic> upsert(
-    Object values, {
-    String? onConflict,
-    bool ignoreDuplicates = false,
-    bool defaultToNull = true,
-  }) {
-    if (!hasActiveSession()) {
-      return _FakePostgrestFilterBuilder(
-        errorToThrow: const PostgrestException(
-          message:
-              'new row violates row-level security policy for table "profiles"',
-          code: '42501',
-        ),
-      );
-    }
-    if (values is Map<String, dynamic>) {
-      lastUpsertedValues = Map<String, dynamic>.from(values);
-    }
-    return _FakePostgrestFilterBuilder(errorToThrow: upsertError);
-  }
 }
 
 class _FakeGoTrueClient extends Fake implements GoTrueClient {
@@ -137,6 +87,7 @@ class _FakeGoTrueClient extends Fake implements GoTrueClient {
   Session? activeSession;
   UserAttributes? lastUpdatedAttributes;
   String? lastSignUpEmailRedirectTo;
+  Map<String, dynamic>? lastSignUpData;
   String? lastResetPasswordEmail;
   String? lastResetPasswordRedirectTo;
   bool signOutCalled = false;
@@ -178,6 +129,7 @@ class _FakeGoTrueClient extends Fake implements GoTrueClient {
     OtpChannel channel = OtpChannel.sms,
   }) async {
     lastSignUpEmailRedirectTo = emailRedirectTo;
+    lastSignUpData = data;
     if (errorToThrow != null) {
       throw errorToThrow!;
     }
@@ -222,9 +174,7 @@ class _FakeGoTrueClient extends Fake implements GoTrueClient {
 class _FakeSupabaseClient extends Fake implements SupabaseClient {
   final _FakeGoTrueClient _auth = _FakeGoTrueClient();
   late final _FakeSupabaseQueryBuilder _profilesBuilder =
-      _FakeSupabaseQueryBuilder(
-    hasActiveSession: () => _auth.currentSession != null,
-  );
+      _FakeSupabaseQueryBuilder();
   String? lastQueriedTable;
 
   @override
@@ -337,7 +287,7 @@ void main() {
     });
 
     test(
-        'signUpWithEmailAndPassword upserts profiles record when user and session are returned',
+        'signUpWithEmailAndPassword passes role and name metadata to auth.signUp without client profiles write (server-owned creation)',
         () async {
       const createdUser = User(
         id: 'user-999',
@@ -373,19 +323,16 @@ void main() {
         fakeSupabase._auth.lastSignUpEmailRedirectTo,
         supabaseAuthRedirectUrl,
       );
-      expect(fakeSupabase.lastQueriedTable, 'profiles');
-      expect(fakeSupabase._profilesBuilder.lastUpsertedValues, {
-        'id': 'user-999',
-        'email': 'maya@example.com',
+      expect(fakeSupabase._auth.lastSignUpData, {
         'name': 'Maya Mechanic',
         'full_name': 'Maya Mechanic',
         'role': 'mechanic',
-        'avatar_url': 'https://example.com/maya.png',
       });
+      expect(fakeSupabase.lastQueriedTable, isNull);
     });
 
     test(
-        'signUpWithEmailAndPassword skips client profiles upsert when session is null so email-confirmation sign-ups do not fail RLS',
+        'signUpWithEmailAndPassword skips client profiles write when session is null so email-confirmation sign-ups succeed',
         () async {
       const pendingUser = User(
         id: 'user-pending-1',
@@ -412,7 +359,6 @@ void main() {
 
       expect(result, SignUpResult.emailConfirmationRequired);
       expect(fakeSupabase.lastQueriedTable, isNull);
-      expect(fakeSupabase._profilesBuilder.lastUpsertedValues, isNull);
     });
 
     test(
@@ -473,17 +419,18 @@ void main() {
     });
 
     test(
-        'fetchUserProfile reads public.profiles by id (profiles_select_authenticated) and returns null on missing row or error',
+        'fetchUserProfile reads public.public_profiles by id without PII and returns null on missing row or error',
         () async {
       fakeSupabase._profilesBuilder.seededRows['mech-777'] = {
         'id': 'mech-777',
-        'email': 'mech777@example.com',
+        'name': 'Master Mechanic',
         'full_name': 'Master Mechanic',
+        'avatar_url': 'https://example.com/mech.png',
         'role': 'mechanic',
       };
 
       final fetched = await repository.fetchUserProfile('mech-777');
-      expect(fakeSupabase.lastQueriedTable, 'profiles');
+      expect(fakeSupabase.lastQueriedTable, 'public_profiles');
       expect(fakeSupabase._profilesBuilder.lastSelectBuilder?.filteredColumn,
           'id');
       expect(
@@ -491,6 +438,7 @@ void main() {
         'mech-777',
       );
       expect(fetched?.uid, 'mech-777');
+      expect(fetched?.email, '');
       expect(fetched?.name, 'Master Mechanic');
       expect(fetched?.role, AppUserRole.mechanic);
 
@@ -498,53 +446,11 @@ void main() {
       expect(missing, isNull);
 
       fakeSupabase._profilesBuilder.selectError = const PostgrestException(
-        message: 'permission denied for table profiles',
+        message: 'permission denied for view public_profiles',
         code: '42501',
       );
       final denied = await repository.fetchUserProfile('mech-777');
       expect(denied, isNull);
-    });
-
-    test(
-        'signUpWithEmailAndPassword throws and signs out when profiles upsert fails with PostgrestException',
-        () async {
-      const createdUser = User(
-        id: 'user-999',
-        appMetadata: {},
-        userMetadata: {'role': 'customer'},
-        aud: 'authenticated',
-        email: 'maya@example.com',
-        createdAt: '2026-01-01T00:00:00Z',
-      );
-      fakeSupabase._auth.responseToReturn = AuthResponse(
-        user: createdUser,
-        session: Session(
-          accessToken: 'token',
-          tokenType: 'bearer',
-          user: createdUser,
-        ),
-      );
-      fakeSupabase._profilesBuilder.upsertError = const PostgrestException(
-        message: 'new row violates row-level security policy',
-        code: '42501',
-      );
-
-      await expectLater(
-        repository.signUpWithEmailAndPassword(
-          email: 'maya@example.com',
-          password: 'password123',
-          name: 'Maya',
-        ),
-        throwsA(
-          predicate(
-            (e) =>
-                e is Exception &&
-                e.toString().contains(
-                    'Failed to save user profile: new row violates row-level security policy'),
-          ),
-        ),
-      );
-      expect(fakeSupabase._auth.signOutCalled, isTrue);
     });
 
     test(

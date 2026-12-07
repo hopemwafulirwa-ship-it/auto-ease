@@ -71,7 +71,7 @@ class _AnimatedButtonState extends State<AnimatedButton> {
             ),
           ),
           const SizedBox(width: 12),
-          widget.child,
+          Flexible(child: widget.child),
         ],
       );
     }
